@@ -37,7 +37,7 @@
                     <TextBlock Text="Chuyền · Mã hàng" Style="{StaticResource Head}" HorizontalAlignment="Left" TextAlignment="Left" />
                     <TextBlock Grid.Column="1" Text="Giờ" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="2" Text="Người" Style="{StaticResource Head}" />
-                    <TextBlock Grid.Column="3" Text="PPH MT" Style="{StaticResource Head}" />
+                    <TextBlock Grid.Column="3" Text="PPH" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="4" Text="MT/giờ" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="5" Text="MT ngày" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="6" Text="Thực tế" Style="{StaticResource Head}" />

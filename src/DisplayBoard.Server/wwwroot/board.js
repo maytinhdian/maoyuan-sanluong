@@ -267,7 +267,7 @@
         }).join('');
       }
       // Tiêu đề một dòng, chữ ngắn, canh giữa cột: không dòng nào bị gãy làm hai.
-      var head = cells(['<div class="grow">Chuyền · Mã hàng</div>', 'Giờ', 'Người', 'PPH MT', 'MT/giờ', 'MT ngày', 'Thực tế', '%', 'Cần bù', 'MT tháng', 'Lũy kế', 'Thiếu tháng', '% tháng'], null, true);
+      var head = cells(['<div class="grow">Chuyền · Mã hàng</div>', 'Giờ', 'Người', 'PPH', 'MT/giờ', 'MT ngày', 'Thực tế', '%', 'Cần bù', 'MT tháng', 'Lũy kế', 'Thiếu tháng', '% tháng'], null, true);
       var rows = s.products.slice(page * 10, page * 10 + 10).map(function (p, i) {
         return '<div class="tr' + ((page * 10 + i + 1) % 2 === 0 ? ' alt' : '') + '" style="height:66px;font-size:32px">' + cells([
           '<div class="grow" style="display:flex;align-items:center;min-width:0"><span style="width:10px;height:36px;border-radius:3px;margin-right:14px;flex:none;background:' +
