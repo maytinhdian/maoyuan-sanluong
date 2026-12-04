@@ -18,6 +18,12 @@ App Windows chạy trên một máy chủ ở xưởng: lưu sản lượng củ
 - **Mã PIN:** mọi người ít nhất 6 số (từ 4.0.3). PIN 4 số của bản cũ: app không cho lưu danh sách người nhập liệu cho đến khi đổi; tổ trưởng vẫn đăng nhập `/nhap` được trong lúc chờ đổi, còn quản lý bị từ chối ở trang quản lý. Sai PIN 5 lần thì địa chỉ máy đó bị khoá 15 phút.
 - **Sao lưu:** mỗi ngày một bản `sanluong_năm-tháng-ngày.db`, giữ 30 bản gần nhất (đổi ở tab Cài đặt). Mặc định nằm trong `SaoLuu` của thư mục dữ liệu, tức cùng ổ đĩa; nên chọn **Thư mục sao lưu** ở ổ khác, USB hoặc thư mục OneDrive. Trước mỗi lần nhập file Excel, app sao lưu thêm một bản `sanluong_năm-tháng-ngày_giờphútgiây_truoc-nhap.db`; các bản này không bị xoá tự động.
   Khôi phục: thoát app, chép bản sao lưu vào thư mục dữ liệu và đổi tên thành `sanluong.db`.
+- **PPH (năng suất theo người, từ 4.1.0):**
+  - PPH thực tế = sản lượng ÷ (số công nhân × số giờ đã chạy). Số giờ đã chạy là tổng độ dài các khung giờ đã nhập sản lượng (giờ cuối của đợt có thể ngắn hơn 60 phút).
+  - **PPH mục tiêu** do nhân viên bấm giờ đo trên chuyền, nhập theo **từng chuyền, từng ngày** (cùng mã hàng mà khác chuyền thì PPH khác nhau). Có PPH mục tiêu và số công nhân thì **MT/giờ = PPH × số công nhân** (tự tính, không sửa tay) và MT ngày = MT/giờ × giờ ca. Không nhập PPH thì nhập MT/giờ tay như cũ; khi đó PPH mục tiêu = MT/giờ ÷ số công nhân.
+  - Nhập ở `/nhap` (Sửa kế hoạch) hoặc tab **Theo ngày** của `/quan-ly` (cột Số người, PPH MT). Số người và PPH của ngày làm trước được điền sẵn; nút **Chép kế hoạch ngày trước** chép cả hai.
+  - TV: màn `detail` có cột **Số người** và **PPH thực tế / MT** (xanh ≥ 100%, vàng ≥ 90%, đỏ dưới 90% so với PPH mục tiêu); dòng TỔNG là PPH chung của các chuyền có số người.
+  - File `sanluong.db` được nâng cấp tự động (thêm cột `pph_muc_tieu`); bản 4.0.x không mở được file đã nâng cấp. Mẫu Excel V20 chưa có cột PPH nên file Excel xuất ra không có PPH mục tiêu (MT/giờ vẫn đúng).
 - **Tự xuất Excel:** mỗi ngày lúc 22:00 (đổi ở tab Cài đặt) ra `XuatExcel\SanLuong_năm-tháng-ngày.xlsx`, đúng mẫu V20, các cột tính vẫn là công thức.
 
 ## Bản 3.x: nhập liệu qua trình duyệt (ghi vào Excel)
@@ -106,7 +112,7 @@ Bộ cài (`DisplayBoard-Setup-<phiên bản>.exe`, dùng Inno Setup, script ở
 | `top-products` | Chuyền dẫn đầu / vượt mục tiêu |
 | `not-met` | Chuyền chưa đạt |
 | `notice` | Thông báo / thông điệp |
-| `detail` | Bảng chi tiết từng chuyền, tự lật trang |
+| `detail` | Bảng chi tiết từng chuyền (kèm số người và PPH), tự lật trang |
 | `month-progress` | Lũy kế và % tháng từng chuyền |
 | `lines` | Thẻ từng chuyền: mã hàng, thực tế/mục tiêu, %, tiến độ theo giờ, phần thiếu hôm trước |
 | `hourly` | Sản lượng từng giờ (GIỜ 1–12) của mỗi chuyền, tô màu so với mục tiêu mỗi giờ, kèm % tiến độ theo giờ |

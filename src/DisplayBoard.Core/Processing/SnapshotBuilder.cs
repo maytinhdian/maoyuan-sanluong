@@ -99,6 +99,7 @@ public sealed class SnapshotBuilder
             TargetToNow = total?.TargetToNow,
             HourlyProgress = total?.HourlyProgress,
             Pph = total?.Pph,
+            Workers = total?.Workers,
             PphTarget = total?.PphTarget,
             PphStatus = PphStatusOf(total?.Pph, total?.PphTarget),
             CarriedFromDate = products.Select(p => p.PreviousDay).FirstOrDefault(d => d is not null),

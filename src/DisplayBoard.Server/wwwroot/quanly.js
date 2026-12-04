@@ -198,7 +198,7 @@
     const shifts = c.shifts.filter((s) => s.active).map((s) => ({ value: s.code, label: s.code + ' (' + fmt(s.hours) + 'h)' }));
     const reasons = c.reasons.map((r) => ({ value: r.name, label: r.name }));
     const sel = (opts, v) => cell({ type: 'select', options: opts }, v);
-    const head = ['Chuyền', 'Mã sản phẩm', 'Ca', 'Số người', 'MT/giờ'].concat(Array.from({ length: 12 }, (_, i) => 'G' + (i + 1)))
+    const head = ['Chuyền', 'Mã sản phẩm', 'Ca', 'Số người', 'PPH MT', 'MT/giờ'].concat(Array.from({ length: 12 }, (_, i) => 'G' + (i + 1)))
       .concat(['Tổng', 'MT ngày', '%', 'PPH', 'Lỗi', 'Dừng máy (phút)', 'Lý do', 'Trạng thái', 'Ghi chú', '']);
     const t = $('dayTable');
     t.innerHTML = '<thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody></tbody>';
@@ -218,6 +218,8 @@
       tr.innerHTML = td('', 'head', '<b>' + esc(l.name) + '</b>' + (l.active ? '' : ' <span class="t2 small">(ngừng)</span>')) +
         td('Mã sản phẩm', '', sel(products, e.productCode)) + td('Ca', 'c2', sel(shifts, e.shiftCode)) +
         td('Số người', 'c2', '<input class="n" inputmode="numeric" title="Số công nhân đi làm, dùng tính PPH" value="' + esc(e.workers != null ? e.workers : !l.entry && l.lastWorkers != null ? l.lastWorkers : '') + '">') +
+        td('PPH MT', 'c2', '<input class="n pph" inputmode="decimal" title="PPH mục tiêu bấm giờ trên chuyền (cái/người/giờ). Có PPH và số người thì MT/giờ = PPH × số người."' +
+          ' value="' + esc(e.pphTarget != null ? e.pphTarget : !l.entry && l.lastPph != null ? l.lastPph : '') + '">') +
         td('MT/giờ', 'c2', '<input class="n" inputmode="decimal" value="' + esc(e.hourlyTarget == null ? '' : e.hourlyTarget) + '">') +
         Array.from({ length: 12 }, (_, i) => td('G' + (i + 1) + (slots[i] ? ' · ' + slots[i].split('-')[0] : ''), 'c1 hr',
           '<input class="h" inputmode="decimal" title="' + esc(slots[i] || '') + '" value="' + esc(e.hours[i] == null ? '' : e.hours[i]) + '">')).join('') +
@@ -230,6 +232,19 @@
         td('Ghi chú', '', '<input class="w" value="' + esc(e.note || '') + '">') +
         td('', 'act', '<button class="btn primary save">Lưu</button> ' + (l.entry ? '<button class="btn danger del" title="Xoá dòng của chuyền ngày này">Xoá</button>' : ''));
       tr.addEventListener('input', () => tr.classList.add('dirty'));
+      // Có PPH mục tiêu và số người thì MT/giờ tự tính (= PPH × số người), không sửa tay.
+      const cellInputs = tr.querySelectorAll('input');
+      const autoTarget = () => {
+        const w = num(cellInputs[0].value), p = num(cellInputs[1].value), mt = cellInputs[2];
+        const auto = w > 0 && p > 0;
+        if (auto) mt.value = Math.round(w * p);
+        mt.readOnly = auto;
+        mt.title = auto ? 'Tự tính = PPH × số người' : '';
+        mt.classList.toggle('auto', auto);
+      };
+      cellInputs[0].addEventListener('input', autoTarget);
+      cellInputs[1].addEventListener('input', autoTarget);
+      autoTarget();
       tr.querySelector('.save').onclick = (ev) => busy(ev.target, () => saveEntry(l, tr));
       const del = tr.querySelector('.del');
       if (del) del.onclick = (ev) => {
@@ -248,12 +263,12 @@
   async function saveEntry(line, tr) {
     const inputs = tr.querySelectorAll('input, select');
     const v = Array.from(inputs).map((i) => i.value);
-    // Thứ tự ô: mã SP, ca, số người, MT/giờ, 12 giờ, dừng máy, lý do, trạng thái, ghi chú.
+    // Thứ tự ô: mã SP, ca, số người, PPH mục tiêu, MT/giờ, 12 giờ, dừng máy, lý do, trạng thái, ghi chú.
     const body = {
-      line: line.code, date: state.day.date, productCode: text(v[0]), shiftCode: text(v[1]), workers: num(v[2]), hourlyTarget: num(v[3]),
-      hours: v.slice(4, 16).map(num), downtimeMinutes: num(v[16]), reason: text(v[17]), status: text(v[18]), note: text(v[19])
+      line: line.code, date: state.day.date, productCode: text(v[0]), shiftCode: text(v[1]), workers: num(v[2]), pphTarget: num(v[3]), hourlyTarget: num(v[4]),
+      hours: v.slice(5, 17).map(num), downtimeMinutes: num(v[17]), reason: text(v[18]), status: text(v[19]), note: text(v[20])
     };
-    if ([body.hourlyTarget, body.workers, body.downtimeMinutes].concat(body.hours).some((n) => n != null && isNaN(n)))
+    if ([body.hourlyTarget, body.workers, body.pphTarget, body.downtimeMinutes].concat(body.hours).some((n) => n != null && isNaN(n)))
       throw new Error(line.name + ': có ô không phải số.');
     state.day = await api('/api/quanly/entry', { method: 'POST', json: body });
     renderDay();

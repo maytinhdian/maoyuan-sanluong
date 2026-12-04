@@ -57,6 +57,34 @@ public sealed class ProductionStoreTests : IDisposable
     }
 
     [Fact]
+    public void Pph_target_is_saved_and_old_database_is_upgraded()
+    {
+        var day = new DateOnly(2026, 10, 5);
+        using (var store = Open())
+        {
+            store.SaveLines([new LineDef("CH01", "Chuyền 1")], "Quản lý");
+            store.SavePlan(day, "CH01", "883", "8H", 100, "Lan", 20);
+        }
+        // Đưa file về dạng bản 4.0.x: chưa có cột pph_muc_tieu, user_version = 1.
+        using (var old = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_dir, ProductionStore.DefaultFileName)};Pooling=False"))
+        {
+            old.Open();
+            using var cmd = old.CreateCommand();
+            cmd.CommandText = "ALTER TABLE nhap_lieu DROP COLUMN pph_muc_tieu; PRAGMA user_version = 1;";
+            cmd.ExecuteNonQuery();
+        }
+
+        using var upgraded = Open();
+        var e = upgraded.Load().Entries.Single();
+        Assert.Equal((20m, 100m), (e.Workers!.Value, e.HourlyTarget!.Value));
+        Assert.Null(e.PphTarget);
+        upgraded.SavePlan(day, "CH01", "883", "8H", 124, "Lan", 20, 6.2m);
+        e = upgraded.Load().Entries.Single();
+        Assert.Equal((6.2m, 20m, 124m), (e.PphTarget!.Value, e.Workers!.Value, e.HourlyTarget!.Value));
+        Assert.Equal(6.2m, DisplayCalculator.Compute(upgraded.Load(), day).Lines.Single().PphTarget);
+    }
+
+    [Fact]
     public void Line_with_data_cannot_be_removed()
     {
         using var store = Open();

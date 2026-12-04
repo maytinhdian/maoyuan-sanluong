@@ -17,7 +17,8 @@ public sealed record DayDetails(decimal? Workers, string? Reason, decimal? Downt
 public sealed class ProductionStore : IDisposable
 {
     public const string DefaultFileName = "sanluong.db";
-    private const int SchemaVersion = 1;
+    /// <summary>1: bản đầu 4.0. 2: thêm nhap_lieu.pph_muc_tieu (PPH mục tiêu theo chuyền theo ngày).</summary>
+    private const int SchemaVersion = 2;
 
     private readonly SqliteConnection _db;
     private readonly TimeProvider _time;
@@ -70,19 +71,22 @@ public sealed class ProductionStore : IDisposable
     // ---------- Ghi: nhập liệu hằng ngày ----------
 
     /// <summary>
-    /// Kế hoạch của chuyền trong ngày (mã sản phẩm, ca, mục tiêu mỗi giờ, số công nhân). Chưa có dòng thì tạo.
-    /// <paramref name="workers"/> null thì giữ số công nhân đang có.
+    /// Kế hoạch của chuyền trong ngày (mã sản phẩm, ca, mục tiêu mỗi giờ, số công nhân, PPH mục tiêu). Chưa có dòng thì tạo.
+    /// <paramref name="workers"/> null thì giữ số công nhân đang có. <paramref name="pphTarget"/> luôn ghi đè (null = không dùng PPH).
+    /// Khi có PPH mục tiêu, người gọi tính sẵn <paramref name="hourlyTarget"/> = PPH × số người (<see cref="DayEntry.TargetFromPph"/>).
     /// </summary>
-    public void SavePlan(DateOnly date, string lineCode, string productCode, string shiftCode, decimal hourlyTarget, string user, decimal? workers = null)
+    public void SavePlan(DateOnly date, string lineCode, string productCode, string shiftCode, decimal hourlyTarget, string user,
+        decimal? workers = null, decimal? pphTarget = null)
     {
         Write(user, $"Kế hoạch {lineCode} {Day(date)}", tx =>
         {
             var before = DescribeEntry(date, lineCode);
             Execute("""
-                INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan) VALUES($ngay, $chuyen, $sp, $ca, $mt, $cn)
+                INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan, pph_muc_tieu) VALUES($ngay, $chuyen, $sp, $ca, $mt, $cn, $pph)
                 ON CONFLICT(ngay, ma_chuyen) DO UPDATE SET ma_san_pham = excluded.ma_san_pham, ma_ca = excluded.ma_ca, muc_tieu_gio = excluded.muc_tieu_gio,
-                    so_cong_nhan = COALESCE(excluded.so_cong_nhan, nhap_lieu.so_cong_nhan)
-                """, ("$ngay", Day(date)), ("$chuyen", lineCode), ("$sp", productCode), ("$ca", shiftCode), ("$mt", hourlyTarget), ("$cn", workers));
+                    so_cong_nhan = COALESCE(excluded.so_cong_nhan, nhap_lieu.so_cong_nhan), pph_muc_tieu = excluded.pph_muc_tieu
+                """, ("$ngay", Day(date)), ("$chuyen", lineCode), ("$sp", productCode), ("$ca", shiftCode), ("$mt", hourlyTarget), ("$cn", workers),
+                ("$pph", pphTarget));
             return (before, DescribeEntry(date, lineCode));
         });
     }
@@ -132,14 +136,14 @@ public sealed class ProductionStore : IDisposable
             {
                 ("$ngay", Day(entry.Date)), ("$chuyen", entry.LineCode.Trim()), ("$sp", Clean(entry.ProductCode)), ("$ca", Clean(entry.ShiftCode)),
                 ("$mt", entry.HourlyTarget), ("$cn", entry.Workers), ("$ld", Clean(entry.Reason)), ("$pd", entry.DowntimeMinutes),
-                ("$tt", Clean(entry.Status)), ("$gc", Clean(entry.Note)),
+                ("$tt", Clean(entry.Status)), ("$gc", Clean(entry.Note)), ("$pph", entry.PphTarget),
             };
             parameters.AddRange(hours.Select((p, i) => (p, (object?)entry.Hours[i])));
             Execute($"""
-                INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan, ly_do, phut_dung_may, trang_thai, ghi_chu, {HourColumns})
-                VALUES($ngay, $chuyen, $sp, $ca, $mt, $cn, $ld, $pd, $tt, $gc, {string.Join(", ", hours)})
+                INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan, pph_muc_tieu, ly_do, phut_dung_may, trang_thai, ghi_chu, {HourColumns})
+                VALUES($ngay, $chuyen, $sp, $ca, $mt, $cn, $pph, $ld, $pd, $tt, $gc, {string.Join(", ", hours)})
                 ON CONFLICT(ngay, ma_chuyen) DO UPDATE SET ma_san_pham = excluded.ma_san_pham, ma_ca = excluded.ma_ca, muc_tieu_gio = excluded.muc_tieu_gio,
-                    so_cong_nhan = excluded.so_cong_nhan, ly_do = excluded.ly_do, phut_dung_may = excluded.phut_dung_may, trang_thai = excluded.trang_thai,
+                    so_cong_nhan = excluded.so_cong_nhan, pph_muc_tieu = excluded.pph_muc_tieu, ly_do = excluded.ly_do, phut_dung_may = excluded.phut_dung_may, trang_thai = excluded.trang_thai,
                     ghi_chu = excluded.ghi_chu, {string.Join(", ", Enumerable.Range(1, DayEntry.MaxHours).Select(h => $"gio_{h} = excluded.gio_{h}"))}
                 """, parameters.ToArray());
             return (before, DescribeEntry(entry.Date, entry.LineCode));
@@ -275,12 +279,13 @@ public sealed class ProductionStore : IDisposable
                 {
                     ("$ngay", Day(e.Date)), ("$chuyen", e.LineCode), ("$sp", Clean(e.ProductCode)), ("$ca", Clean(e.ShiftCode)), ("$mt", e.HourlyTarget),
                     ("$tt", Clean(e.Status)), ("$gc", Clean(e.Note)), ("$cn", e.Workers), ("$ld", Clean(e.Reason)), ("$pd", e.DowntimeMinutes),
+                    ("$pph", e.PphTarget),
                 };
                 for (var h = 0; h < DayEntry.MaxHours; h++)
                     args.Add(($"$g{h + 1}", e.Hours.ElementAtOrDefault(h)));
                 Execute($"""
-                    INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, trang_thai, ghi_chu, so_cong_nhan, ly_do, phut_dung_may, {HourColumns})
-                    VALUES($ngay, $chuyen, $sp, $ca, $mt, $tt, $gc, $cn, $ld, $pd, {string.Join(", ", Enumerable.Range(1, DayEntry.MaxHours).Select(h => $"$g{h}"))})
+                    INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, trang_thai, ghi_chu, so_cong_nhan, ly_do, phut_dung_may, pph_muc_tieu, {HourColumns})
+                    VALUES($ngay, $chuyen, $sp, $ca, $mt, $tt, $gc, $cn, $ld, $pd, $pph, {string.Join(", ", Enumerable.Range(1, DayEntry.MaxHours).Select(h => $"$g{h}"))})
                     """, [.. args]);
             }
             foreach (var d in data.Defects)
@@ -403,7 +408,7 @@ public sealed class ProductionStore : IDisposable
 
     private string? DescribeEntry(DateOnly date, string lineCode)
     {
-        using var cmd = Command($"SELECT ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan, ly_do, phut_dung_may, trang_thai, ghi_chu, {HourColumns} FROM nhap_lieu WHERE ngay = $ngay AND ma_chuyen = $chuyen",
+        using var cmd = Command($"SELECT ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan, ly_do, phut_dung_may, trang_thai, ghi_chu, {HourColumns}, pph_muc_tieu FROM nhap_lieu WHERE ngay = $ngay AND ma_chuyen = $chuyen",
             ("$ngay", Day(date)), ("$chuyen", lineCode));
         using var r = cmd.ExecuteReader();
         if (!r.Read())
@@ -414,6 +419,7 @@ public sealed class ProductionStore : IDisposable
         var hours = Enumerable.Range(0, DayEntry.MaxHours).Select(h => V(8 + h) ?? "-").ToList();
         parts.Add("giờ: " + string.Join(" ", hours));
         if (V(3) is { } cn) parts.Add($"{cn} công nhân");
+        if (V(8 + DayEntry.MaxHours) is { } pph) parts.Add($"PPH mục tiêu {pph}");
         if (V(4) is { } ld) parts.Add($"lý do: {ld}");
         if (V(5) is { } pd) parts.Add($"dừng {pd} phút");
         if (V(6) is { } tt) parts.Add(tt);
@@ -454,7 +460,7 @@ public sealed class ProductionStore : IDisposable
             r => new CalendarDay(DateOnly.ParseExact(r.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture), r.GetString(1), OptString(r, 2)));
         var targets = Rows("SELECT thang, ma_san_pham, muc_tieu, ghi_chu FROM muc_tieu_thang ORDER BY thang, rowid",
             r => new MonthTarget(DateOnly.ParseExact(r.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture), r.GetString(1), (decimal)r.GetDouble(2), OptString(r, 3)));
-        var entries = Rows($"SELECT ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, trang_thai, ghi_chu, so_cong_nhan, ly_do, phut_dung_may, {HourColumns} FROM nhap_lieu ORDER BY ngay, ma_chuyen",
+        var entries = Rows($"SELECT ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, trang_thai, ghi_chu, so_cong_nhan, ly_do, phut_dung_may, {HourColumns}, pph_muc_tieu FROM nhap_lieu ORDER BY ngay, ma_chuyen",
             r => new DayEntry
             {
                 Date = DateOnly.ParseExact(r.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -468,6 +474,7 @@ public sealed class ProductionStore : IDisposable
                 Reason = OptString(r, 8),
                 DowntimeMinutes = OptNumber(r, 9),
                 Hours = Enumerable.Range(0, DayEntry.MaxHours).Select(h => OptNumber(r, 10 + h)).ToArray(),
+                PphTarget = OptNumber(r, 10 + DayEntry.MaxHours),
             });
         var defects = Rows("SELECT id, ngay, gio, ma_chuyen, loai_loi, so_luong, ten_file_anh, ghi_chu FROM hang_loi ORDER BY ngay, id",
             r => new DefectRow
@@ -506,6 +513,14 @@ public sealed class ProductionStore : IDisposable
             return;
         using var tx = _db.BeginTransaction();
         _tx = tx;
+        if (version == 1)
+        {
+            // 4.0.x → bản có PPH: thêm cột, giữ nguyên dữ liệu.
+            Execute($"ALTER TABLE nhap_lieu ADD COLUMN pph_muc_tieu REAL; PRAGMA user_version = {SchemaVersion};");
+            tx.Commit();
+            _tx = null;
+            return;
+        }
         Execute($"""
             CREATE TABLE ca(
                 ma TEXT PRIMARY KEY COLLATE NOCASE, ten TEXT,
@@ -527,7 +542,7 @@ public sealed class ProductionStore : IDisposable
                 ngay TEXT NOT NULL, ma_chuyen TEXT NOT NULL COLLATE NOCASE,
                 ma_san_pham TEXT, ma_ca TEXT, muc_tieu_gio REAL,
                 {string.Join(" ", Enumerable.Range(1, DayEntry.MaxHours).Select(h => $"gio_{h} REAL,"))}
-                trang_thai TEXT, ghi_chu TEXT, so_cong_nhan REAL, ly_do TEXT, phut_dung_may REAL,
+                trang_thai TEXT, ghi_chu TEXT, so_cong_nhan REAL, ly_do TEXT, phut_dung_may REAL, pph_muc_tieu REAL,
                 PRIMARY KEY(ngay, ma_chuyen));
             CREATE TABLE hang_loi(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, ngay TEXT NOT NULL, gio TEXT, ma_chuyen TEXT NOT NULL COLLATE NOCASE,

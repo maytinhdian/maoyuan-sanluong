@@ -29,6 +29,8 @@ public sealed partial class DetailViewModel : DisplayViewModelBase
     // Dòng tổng
     [ObservableProperty] private string _totalPph = "";
     [ObservableProperty] private ProgressStatus _totalPphStatus;
+    [ObservableProperty] private string _totalPphTarget = "";
+    [ObservableProperty] private string _totalWorkers = "";
     [ObservableProperty] private string _totalDailyTarget = "";
     [ObservableProperty] private string _totalDailyActual = "";
     [ObservableProperty] private string _totalDailyRate = "";
@@ -45,6 +47,8 @@ public sealed partial class DetailViewModel : DisplayViewModelBase
         var s = snapshot.Summary;
         TotalPph = Format.Decimal1(s.Pph);
         TotalPphStatus = s.PphStatus;
+        TotalPphTarget = s.PphTarget is null ? "" : " /" + Format.Decimal1(s.PphTarget);
+        TotalWorkers = Format.Number(s.Workers);
         TotalDailyTarget = Format.Number(s.DailyTarget);
         TotalDailyActual = Format.Number(s.DailyActual);
         TotalDailyRate = Format.Percent(s.DailyRate);

@@ -101,6 +101,8 @@ public sealed record ProductionSummary
     public decimal? Pph { get; init; }
     public decimal? PphTarget { get; init; }
     public ProgressStatus PphStatus { get; init; }
+    /// <summary>Tổng số công nhân của các chuyền đã nhập số người.</summary>
+    public decimal? Workers { get; init; }
     public DateOnly? CarriedFromDate { get; init; }
     public decimal CarriedShortfall { get; init; }
     public int CarriedProductCount { get; init; }

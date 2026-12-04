@@ -57,6 +57,8 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); }
 .grid tr.dirty td { background: rgba(245, 179, 1, .08); }
 .grid tr.off td { opacity: .55; }
 .grid input.n { width: 64px; text-align: right; }
+/* MT/giờ tự tính từ PPH × số người: chỉ xem. */
+.grid input.n.auto { background: transparent; border-style: dashed; color: var(--near, #F5B301); }
 .grid input.h { width: 52px; text-align: right; }
 .grid input.w { width: 220px; }
 .grid input.m { width: 120px; }

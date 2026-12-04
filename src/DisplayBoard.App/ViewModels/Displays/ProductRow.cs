@@ -36,6 +36,9 @@ public sealed class ProductRow(ProductDaily p, int index)
     /// <summary>PPH = thực tế ÷ (số công nhân × số giờ đã chạy), 1 số lẻ.</summary>
     public string Pph { get; } = Format.Decimal1(p.Pph);
     public ProgressStatus PphStatus { get; } = p.PphStatus;
+    /// <summary>" /6,2": PPH mục tiêu viết nhỏ sau PPH thực tế; rỗng khi không có.</summary>
+    public string PphTargetText { get; } = p.PphTarget is null ? "" : " /" + Format.Decimal1(p.PphTarget);
+    public string Workers { get; } = Format.Number(p.Workers);
     public string Remaining { get; } = Format.Number(p.Remaining);
 
     /// <summary>Phần còn thiếu của ngày làm việc trước (cột Excel), rỗng khi không thiếu.</summary>

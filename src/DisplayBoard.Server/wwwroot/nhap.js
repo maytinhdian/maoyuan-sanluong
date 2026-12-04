@@ -187,7 +187,8 @@
 
     $('pProduct').textContent = hasPlan ? day.plan.productCode : '–';
     $('pShift').textContent = hasPlan ? day.plan.shiftCode + ' · ' + fmt(day.plan.hourlyTarget) : '–';
-    $('pWorkers').textContent = hasPlan && day.plan.workers != null ? fmt(day.plan.workers) : '–';
+    $('pWorkers').textContent = !hasPlan || day.plan.workers == null ? '–'
+      : fmt(day.plan.workers) + ' người' + (day.plan.pphTarget != null ? ' · ' + String(day.plan.pphTarget).replace('.', ',') : '');
     $('pActual').textContent = fmt(day.actual) + ' / ' + fmt(day.dailyTarget);
     const pct = day.dailyTarget ? Math.min(100, day.actual / day.dailyTarget * 100) : 0;
     $('pBar').style.width = pct + '%';
@@ -241,11 +242,28 @@
     fill($('fShift'), c.shifts.map((s) => [s.code, s.name ? s.code + ' · ' + s.name : s.code]), day.plan && day.plan.shiftCode);
     $('fTarget').value = day.plan ? day.plan.hourlyTarget : '';
     $('fWorkers').value = day.plan && day.plan.workers != null ? day.plan.workers : '';
+    $('fPph').value = day.plan && day.plan.pphTarget != null ? day.plan.pphTarget : '';
+    planAuto();
     $('cancelPlan').classList.toggle('hidden', !day.plan);
     if ($('planForm').classList.contains('hidden')) {
       $('planForm').classList.remove('hidden');
       renderOutput();
     }
+  }
+
+  // Có PPH mục tiêu và số người thì MT/giờ = PPH × số người (tự tính, không sửa tay); MT ngày = MT/giờ × giờ ca.
+  function planAuto() {
+    const w = Number($('fWorkers').value), p = Number(String($('fPph').value).replace(',', '.'));
+    const auto = $('fWorkers').value.trim() !== '' && $('fPph').value.trim() !== '' && w > 0 && p > 0;
+    const target = $('fTarget');
+    if (auto) target.value = Math.round(w * p);
+    target.readOnly = auto;
+    target.classList.toggle('auto', auto);
+    const shift = (state.context && state.context.shifts || []).find((s) => s.code === $('fShift').value);
+    const calc = $('fCalc');
+    calc.classList.toggle('hidden', !auto);
+    if (auto) calc.innerHTML = 'MT / giờ = ' + String(p).replace('.', ',') + ' × ' + fmt(w) + ' = <b>' + fmt(Math.round(w * p)) + '</b>' +
+      (shift ? '<br>MT ngày = ' + fmt(Math.round(w * p)) + ' × ' + String(shift.hours).replace('.', ',') + ' giờ = <b>' + fmt(Math.round(Math.round(w * p) * shift.hours)) + '</b>' : '');
   }
 
   function hidePlanForm() {
@@ -374,8 +392,12 @@
     const workersText = $('fWorkers').value.trim();
     const workers = workersText === '' ? null : Number(workersText);
     if (workers != null && !(workers >= 1 && Number.isInteger(workers))) { toast('Số công nhân phải là số nguyên lớn hơn 0.', true); return; }
+    const pphText = $('fPph').value.trim().replace(',', '.');
+    const pphTarget = pphText === '' ? null : Number(pphText);
+    if (pphTarget != null && !(pphTarget > 0)) { toast('PPH mục tiêu phải lớn hơn 0.', true); return; }
+    if (pphTarget != null && workers == null) { toast('Có PPH thì nhập số công nhân để tính mục tiêu mỗi giờ.', true); return; }
     const ok = await submit($('savePlan'), () => api('/api/nhap/plan', {
-      method: 'POST', json: { line: day.line, productCode: $('fProduct').value, shiftCode: $('fShift').value, hourlyTarget, workers }
+      method: 'POST', json: { line: day.line, productCode: $('fProduct').value, shiftCode: $('fShift').value, hourlyTarget, workers, pphTarget }
     }));
     if (ok) hidePlanForm();
   }
@@ -483,6 +505,8 @@
   $('editPlan').onclick = () => showPlanForm('');
   $('cancelPlan').onclick = hidePlanForm;
   $('savePlan').onclick = savePlan;
+  ['fWorkers', 'fPph'].forEach((id) => $(id).addEventListener('input', planAuto));
+  $('fShift').addEventListener('change', planAuto);
   $('sendHour').onclick = sendHour;
   $('sendDefect').onclick = sendDefect;
   // Hai ô: "Chụp ảnh" mở thẳng camera; "Chọn ảnh có sẵn" mở thư viện ảnh, chọn được nhiều ảnh một lần.

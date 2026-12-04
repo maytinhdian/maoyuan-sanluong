@@ -60,7 +60,9 @@ public static class DisplayCalculator
         var workers = row?.Workers is > 0 ? row.Workers : null;
         var runHours = RunHours(data, shiftCode, hours);
         var pph = actual is null || workers is null || runHours is null or 0 ? null : (decimal?)Math.Round(actual.Value / (workers.Value * runHours.Value), 2);
-        var pphTarget = hourlyTarget is null || workers is null ? null : (decimal?)Math.Round(hourlyTarget.Value / workers.Value, 2);
+        // PPH mục tiêu: số bấm giờ nhập cho chuyền ngày này; không có thì suy ra từ MT/giờ ÷ số công nhân.
+        var pphTarget = row?.PphTarget is > 0 ? row.PphTarget
+            : hourlyTarget is null || workers is null ? null : (decimal?)Math.Round(hourlyTarget.Value / workers.Value, 2);
 
         // O: ngày làm trước của chuyền trong cùng tháng; AK: dòng của ngày đó; P: thiếu hôm trước.
         // Chỉ bù trong tháng: qua tháng mới thì phần thiếu tháng trước coi như tháng đó không đạt, không mang sang.
@@ -145,7 +147,7 @@ public static class DisplayCalculator
         var withPph = lines.Where(l => l.Pph is not null).ToList();
         var manHours = withPph.Sum(l => l.Workers!.Value * l.RunHours!.Value);
         var workers = withPph.Sum(l => l.Workers!.Value);
-        var pphTargets = withPph.Where(l => l.HourlyTarget is not null).ToList();
+        var pphTargets = withPph.Where(l => l.PphTarget is not null).ToList();
         return new LineRecord
         {
             RowNumber = 5 + Math.Max(lines.Count, ExcelLineRows) + 1,
@@ -160,7 +162,7 @@ public static class DisplayCalculator
             Workers = Sum(l => l.Workers),
             Pph = manHours == 0 ? null : Math.Round(withPph.Sum(l => l.DailyActual ?? 0) / manHours, 2),
             PphTarget = pphTargets.Count == 0 || pphTargets.Count != withPph.Count || workers == 0
-                ? null : Math.Round(pphTargets.Sum(l => l.HourlyTarget!.Value) / workers, 2),
+                ? null : Math.Round(pphTargets.Sum(l => l.PphTarget!.Value * l.Workers!.Value) / workers, 2),   // bình quân theo số người
             CarriedShortfall = Sum(l => l.CarriedShortfall),
             LineMonthCumulative = Sum(l => l.LineMonthCumulative),
             Defects = defects,
