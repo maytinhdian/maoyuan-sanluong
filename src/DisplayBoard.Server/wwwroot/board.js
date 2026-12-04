@@ -274,12 +274,12 @@
             color(p.color) + '"></span><span class="sb ell">' + esc(title(p)) + '</span></div>',
           '<span class="t2" style="font-size:24px">' + num(p.shiftHours) + '</span>', num(p.workers), dec1(p.pphTarget), num(p.hourlyTarget), num(p.dailyTarget), num(p.dailyActual), pct(p.dailyRate),
           p.carriedShortfall > 0 ? num(p.carriedShortfall) : '', num(p.monthTarget), num(p.monthCumulative), num(p.monthRemaining), pct(p.monthRate)
-        ], ['', '', '', '', '', '', 'b', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
+        ], ['', '', '', '', '', '', 'b c-actual', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
       }).join('');
       var m = s.summary;
       var total = cells(['<div class="grow b">TỔNG</div>', '', num(m.workers), dec1(m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), pct(m.dailyRate),
         m.carriedShortfall > 0 ? num(m.carriedShortfall) : '', '—', num(m.lineMonthCumulative), '—', '—'],
-        ['', 'b', 'b', 'b', 'b', 'b', 'b', 'b', 'b c-near', 'b', 'b', 'b', 'b']);
+        ['', 'b', 'b', 'b', 'b', 'b', 'b c-actual', 'b', 'b c-near', 'b', 'b', 'b', 'b']);
       var pc = this.pageCount(s);
       return '<div class="tbl" style="margin-top:24px"><div class="th" style="height:72px;font-size:24px;white-space:nowrap">' + head + '</div>' + rows +
         '<div class="tr" style="height:78px;font-size:38px;background:var(--header);border-radius:0 0 10px 10px">' + total + '</div></div>' +

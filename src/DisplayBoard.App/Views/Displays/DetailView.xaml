@@ -69,7 +69,7 @@
                                 <TextBlock Grid.Column="3" Text="{Binding PphTarget}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="4" Text="{Binding HourlyTarget}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="5" Text="{Binding DailyTarget}" Style="{StaticResource Num}" />
-                                <TextBlock Grid.Column="6" Text="{Binding DailyActual}" Style="{StaticResource Num}" FontWeight="Bold" />
+                                <TextBlock Grid.Column="6" Text="{Binding DailyActual}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="#FFE14D" />
                                 <TextBlock Grid.Column="7" Text="{Binding DailyRate}" Style="{StaticResource Num}" FontWeight="Bold"
                                            Foreground="{Binding DailyStatus, Converter={StaticResource StatusBrush}, ConverterParameter=text}" />
                                 <TextBlock Grid.Column="8" Text="{Binding CarriedShortfall}" Style="{StaticResource Num}" Foreground="{StaticResource NearBrush}" />
@@ -101,7 +101,7 @@
                     <TextBlock Grid.Column="2" Text="{Binding TotalWorkers}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="3" Text="{Binding TotalPphTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="5" Text="{Binding TotalDailyTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
-                    <TextBlock Grid.Column="6" Text="{Binding TotalDailyActual}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
+                    <TextBlock Grid.Column="6" Text="{Binding TotalDailyActual}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" Foreground="#FFE14D" />
                     <TextBlock Grid.Column="7" Text="{Binding TotalDailyRate}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="8" Text="{Binding TotalCarried}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" Foreground="{StaticResource NearBrush}" />
                     <TextBlock Grid.Column="9" Text="{Binding TotalMonthTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
