@@ -272,12 +272,12 @@
         return '<div class="tr' + ((page * 10 + i + 1) % 2 === 0 ? ' alt' : '') + '" style="height:66px;font-size:32px">' + cells([
           '<div class="grow" style="display:flex;align-items:center;min-width:0"><span style="width:10px;height:36px;border-radius:3px;margin-right:14px;flex:none;background:' +
             color(p.color) + '"></span><span class="sb ell">' + esc(title(p)) + '</span></div>',
-          '<span class="t2" style="font-size:24px">' + num(p.shiftHours) + '</span>', num(p.workers), dec1(p.pphTarget), num(p.hourlyTarget), num(p.dailyTarget), num(p.dailyActual), pct(p.dailyRate),
+          '<span class="t2" style="font-size:24px">' + num(p.shiftHours) + '</span>', num(p.workers), dec1(p.pphTarget), num(p.hourlyTarget), num(p.dailyTarget), num(p.dailyActual), '<span style="font-size:27px">' + pct(p.dailyRate) + '</span>',
           p.carriedShortfall > 0 ? num(p.carriedShortfall) : '', num(p.monthTarget), num(p.monthCumulative), num(p.monthRemaining), pct(p.monthRate)
         ], ['', '', '', '', '', '', 'b c-actual', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
       }).join('');
       var m = s.summary;
-      var total = cells(['<div class="grow b">TỔNG</div>', '', num(m.workers), dec1(m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), pct(m.dailyRate),
+      var total = cells(['<div class="grow b">TỔNG</div>', '', num(m.workers), dec1(m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), '<span style="font-size:31px">' + pct(m.dailyRate) + '</span>',
         m.carriedShortfall > 0 ? num(m.carriedShortfall) : '', '—', num(m.lineMonthCumulative), '—', '—'],
         ['', 'b', 'b', 'b', 'b', 'b', 'b c-actual', 'b', 'b c-near', 'b', 'b', 'b', 'b']);
       var pc = this.pageCount(s);
