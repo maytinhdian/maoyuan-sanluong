@@ -43,9 +43,13 @@
         <button class="btn" id="dayNext" title="Ngày sau">▶</button>
         <button class="btn" id="dayToday">Hôm nay</button>
         <span class="grow"></span>
+        <span class="t2 small" id="dayHoursNote"></span>
         <button class="btn" id="copyPlan" title="Chuyền nào chưa có dòng ngày này thì lấy mã sản phẩm, ca, mục tiêu của ngày làm gần nhất">Chép kế hoạch ngày trước</button>
+        <button class="btn" id="dayColsBtn" title="Chọn cột hiện trong bảng (nhớ trên máy này)">⚙ Cột</button>
       </div>
-      <p class="t2 small">Sửa ô rồi bấm <b>Lưu</b> ở cuối dòng. Để trống mã sản phẩm, ca hoặc mục tiêu thì chuyền đó không lên TV ngày này.</p>
+      <p class="t2 small">Sửa ô rồi bấm <b>Lưu</b> ở cuối dòng hoặc nhấn <b>Ctrl+S</b> để lưu dòng đang nhập. Để trống mã sản phẩm, ca hoặc mục tiêu thì chuyền đó không lên TV ngày này.</p>
+      <div class="cols-panel hidden" id="dayColsPanel"></div>
+      <style id="dayColsStyle"></style>
       <div class="scroll"><table class="grid cards" id="dayTable"></table></div>
 
       <h3>Hàng lỗi ngày này</h3>

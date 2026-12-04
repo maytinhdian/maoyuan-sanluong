@@ -192,16 +192,64 @@
     } catch (e) { toast(e.message, true); }
   }
 
+  // ---------- Cột của bảng Theo ngày: ẩn/hiện, nhớ trong trình duyệt ----------
+  // Mỗi cột có khoá; giờ G1..G12 là một nhóm: "auto" chỉ hiện tới giờ đã nhập cuối cùng + 1 giờ kế tiếp.
+  const DAY_COLS = [
+    { key: 'line', label: 'Chuyền', fixed: true }, { key: 'product', label: 'Mã sản phẩm', fixed: true }, { key: 'shift', label: 'Ca', fixed: true },
+    { key: 'workers', label: 'Số người' }, { key: 'pphTarget', label: 'PPH MT' }, { key: 'hourlyTarget', label: 'MT/giờ' },
+  ].concat(Array.from({ length: 12 }, (_, i) => ({ key: 'h' + (i + 1), label: 'G' + (i + 1), hour: i + 1 }))).concat([
+    { key: 'actual', label: 'Tổng' }, { key: 'dailyTarget', label: 'MT ngày' }, { key: 'rate', label: '%' }, { key: 'pph', label: 'PPH' },
+    { key: 'defects', label: 'Lỗi' }, { key: 'downtime', label: 'Dừng máy (phút)' }, { key: 'reason', label: 'Lý do' },
+    { key: 'status', label: 'Trạng thái' }, { key: 'note', label: 'Ghi chú' }, { key: 'act', label: '', fixed: true },
+  ]);
+  const DAY_COLS_KEY = 'quanly.dayCols';
+  const DAY_COLS_DEFAULT = { hidden: ['downtime', 'reason', 'status', 'note'], hours: 'auto' };
+  function dayColPrefs() {
+    try { const p = JSON.parse(store.get(DAY_COLS_KEY) || 'null'); if (p && Array.isArray(p.hidden)) return p; } catch { }
+    return { hidden: DAY_COLS_DEFAULT.hidden.slice(), hours: DAY_COLS_DEFAULT.hours };
+  }
+  // Giờ cuối cùng đã nhập của mọi chuyền + 1 (ít nhất G1), để luôn có ô cho giờ kế tiếp.
+  function autoHourCount(day) {
+    let last = 0;
+    day.lines.forEach((l) => (l.entry && l.entry.hours || []).forEach((h, i) => { if (h != null) last = Math.max(last, i + 1); }));
+    return Math.min(12, Math.max(1, last + 1));
+  }
+  function applyDayCols() {
+    const p = dayColPrefs(), hours = p.hours === 'all' ? 12 : autoHourCount(state.day);
+    const hide = DAY_COLS.filter((c) => !c.fixed && (c.hour ? c.hour > hours : p.hidden.includes(c.key))).map((c) => '#dayTable .col-' + c.key);
+    $('dayColsStyle').textContent = hide.length ? hide.join(', ') + ' { display: none; }' : '';
+    const hiddenCount = DAY_COLS.filter((c) => !c.fixed && !c.hour && p.hidden.includes(c.key)).length;
+    $('dayColsBtn').textContent = '⚙ Cột' + (hiddenCount ? ' (ẩn ' + hiddenCount + ')' : '');
+    $('dayHoursNote').textContent = p.hours === 'all' ? '' : 'Đang hiện G1–G' + hours + ' (tới giờ đã nhập + 1).';
+  }
+  function renderDayColsPanel() {
+    const p = dayColPrefs(), box = $('dayColsPanel');
+    const opt = DAY_COLS.filter((c) => !c.fixed && !c.hour);
+    box.innerHTML = '<div class="cols-title">Chọn cột hiện trong bảng · nhớ trên máy này</div>' +
+      '<div class="cols-grid">' + opt.map((c) => '<label><input type="checkbox" data-col="' + c.key + '"' + (p.hidden.includes(c.key) ? '' : ' checked') + '> ' + esc(c.label) + '</label>').join('') + '</div>' +
+      '<div class="cols-title">Cột giờ G1–G12</div>' +
+      '<label><input type="radio" name="dayHours" value="auto"' + (p.hours !== 'all' ? ' checked' : '') + '> Chỉ tới giờ đã nhập + 1 giờ kế tiếp</label>' +
+      '<label><input type="radio" name="dayHours" value="all"' + (p.hours === 'all' ? ' checked' : '') + '> Luôn hiện đủ 12 giờ</label>' +
+      '<div class="cols-foot"><button class="btn" id="dayColsReset">Mặc định</button><button class="btn primary" id="dayColsClose">Xong</button></div>';
+    box.querySelectorAll('input').forEach((i) => i.onchange = () => {
+      const next = { hidden: Array.from(box.querySelectorAll('input[data-col]')).filter((x) => !x.checked).map((x) => x.dataset.col),
+        hours: (box.querySelector('input[name=dayHours]:checked') || {}).value || 'auto' };
+      store.set(DAY_COLS_KEY, JSON.stringify(next));
+      applyDayCols();
+    });
+    $('dayColsReset').onclick = () => { store.set(DAY_COLS_KEY, null); renderDayColsPanel(); applyDayCols(); };
+    $('dayColsClose').onclick = () => box.classList.add('hidden');
+  }
+
   function renderDay() {
     const c = state.catalog, day = state.day;
-    const products = c.products.filter((p) => p.active).map((p) => ({ value: p.code, label: p.code + (p.name ? ' · ' + p.name : '') }));
+    // Tên trùng mã (BT XÁM · BT XÁM) thì chỉ hiện mã cho gọn.
+    const products = c.products.filter((p) => p.active).map((p) => ({ value: p.code, label: p.code + (p.name && p.name !== p.code ? ' · ' + p.name : '') }));
     const shifts = c.shifts.filter((s) => s.active).map((s) => ({ value: s.code, label: s.code + ' (' + fmt(s.hours) + 'h)' }));
     const reasons = c.reasons.map((r) => ({ value: r.name, label: r.name }));
     const sel = (opts, v) => cell({ type: 'select', options: opts }, v);
-    const head = ['Chuyền', 'Mã sản phẩm', 'Ca', 'Số người', 'PPH MT', 'MT/giờ'].concat(Array.from({ length: 12 }, (_, i) => 'G' + (i + 1)))
-      .concat(['Tổng', 'MT ngày', '%', 'PPH', 'Lỗi', 'Dừng máy (phút)', 'Lý do', 'Trạng thái', 'Ghi chú', '']);
     const t = $('dayTable');
-    t.innerHTML = '<thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody></tbody>';
+    t.innerHTML = '<thead><tr>' + DAY_COLS.map((c) => '<th class="col-' + c.key + '">' + c.label + '</th>').join('') + '</tr></thead><tbody></tbody>';
     day.lines.forEach((l) => {
       const e = l.entry || { hours: [] };
       const tr = document.createElement('tr');
@@ -230,7 +278,7 @@
         td('Lý do', '', sel(reasons, e.reason)) +
         td('Trạng thái', '', '<input class="s" value="' + esc(e.status || '') + '">') +
         td('Ghi chú', '', '<input class="w" value="' + esc(e.note || '') + '">') +
-        td('', 'act', '<button class="btn primary save">Lưu</button> ' + (l.entry ? '<button class="btn danger del" title="Xoá dòng của chuyền ngày này">Xoá</button>' : ''));
+        td('', 'act', '<button class="btn primary save" title="Lưu dòng này (Ctrl+S khi đang nhập trong dòng)">Lưu</button> ' + (l.entry ? '<button class="btn danger del" title="Xoá dòng của chuyền ngày này">Xoá</button>' : ''));
       tr.addEventListener('input', () => tr.classList.add('dirty'));
       // Có PPH mục tiêu và số người thì MT/giờ tự tính (= PPH × số người), không sửa tay.
       const cellInputs = tr.querySelectorAll('input');
@@ -255,8 +303,11 @@
           toast('Đã xoá dòng ' + l.name);
         });
       };
+      // Gắn khoá cột cho từng ô (thứ tự ô = thứ tự DAY_COLS) để ẩn/hiện bằng CSS; ô ẩn vẫn còn nên Lưu đọc đủ số.
+      Array.from(tr.children).forEach((cellEl, i) => { if (DAY_COLS[i]) cellEl.classList.add('col-' + DAY_COLS[i].key); });
       t.tBodies[0].appendChild(tr);
     });
+    applyDayCols();
     renderDefects();
   }
 
@@ -577,6 +628,20 @@
   $('dayPrev').onclick = () => loadDay(addDays($('dayDate').value, -1));
   $('dayNext').onclick = () => loadDay(addDays($('dayDate').value, 1));
   $('dayToday').onclick = () => loadDay(state.catalog.today);
+  // Ctrl+S (Cmd+S trên Mac): lưu đúng dòng đang nhập (dòng có ô đang được chọn), không mở hộp lưu trang của trình duyệt.
+  document.addEventListener('keydown', (ev) => {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || String(ev.key).toLowerCase() !== 's') return;
+    ev.preventDefault();
+    const tr = document.activeElement && document.activeElement.closest ? document.activeElement.closest('tr') : null;
+    const save = tr && tr.querySelector('.save');
+    if (save && !save.disabled) save.click();
+    else toast('Bấm vào một ô của dòng cần lưu rồi nhấn Ctrl+S.', true);
+  });
+  $('dayColsBtn').onclick = () => {
+    const box = $('dayColsPanel');
+    if (box.classList.toggle('hidden')) return;
+    renderDayColsPanel();
+  };
   $('copyPlan').onclick = (ev) => busy(ev.target, async () => {
     state.day = await api('/api/quanly/copy-plan?date=' + $('dayDate').value, { method: 'POST' });
     renderDay();
