@@ -30,7 +30,7 @@
             <Border Background="{StaticResource TableHeaderBackground}" CornerRadius="10,10,0,0" Padding="20,0">
                 <Grid Height="72">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="70" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
                         <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                         <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                     </Grid.ColumnDefinitions>
@@ -55,7 +55,7 @@
                         <Border x:Name="Row" Padding="20,0">
                             <Grid Height="66">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="70" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
                                     <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                                     <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                                 </Grid.ColumnDefinitions>
@@ -64,7 +64,7 @@
                                                Fill="{Binding Color, Converter={StaticResource HexToBrush}}" />
                                     <TextBlock Text="{Binding Title}" Style="{StaticResource TableCellText}" FontSize="32" FontWeight="SemiBold" />
                                 </DockPanel>
-                                <TextBlock Grid.Column="1" Text="{Binding ShiftHours}" Style="{StaticResource Num}" />
+                                <TextBlock Grid.Column="1" Text="{Binding ShiftHours}" Style="{StaticResource Num}" FontSize="24" Foreground="{StaticResource TextSecondary}" />
                                 <TextBlock Grid.Column="2" Text="{Binding Workers}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="3" Text="{Binding PphTarget}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="4" Text="{Binding HourlyTarget}" Style="{StaticResource Num}" />
@@ -93,7 +93,7 @@
             <Border Background="{StaticResource HeaderBackground}" CornerRadius="0,0,10,10" Padding="20,0">
                 <Grid Height="78">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="70" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
                         <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                         <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                     </Grid.ColumnDefinitions>
