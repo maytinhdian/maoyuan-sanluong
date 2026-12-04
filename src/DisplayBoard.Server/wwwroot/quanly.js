@@ -899,7 +899,13 @@
     video.duration = null;
     const probe = document.createElement('video');
     probe.preload = 'metadata';
-    probe.onloadedmetadata = () => { video.duration = isFinite(probe.duration) ? probe.duration : null; URL.revokeObjectURL(probe.src); renderVideoEditor(); };
+    // Chọn file khác trước khi đọc xong file này: bỏ kết quả cũ, không ghi nhầm độ dài.
+    probe.onloadedmetadata = () => {
+      URL.revokeObjectURL(probe.src);
+      if (video.file !== file) return;
+      video.duration = isFinite(probe.duration) ? probe.duration : null;
+      renderVideoEditor();
+    };
     probe.onerror = () => URL.revokeObjectURL(probe.src);
     probe.src = URL.createObjectURL(file);
     if (video.edit && !video.edit.title.trim()) video.edit.title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').toUpperCase();

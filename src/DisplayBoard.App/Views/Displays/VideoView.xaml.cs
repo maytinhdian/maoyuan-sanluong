@@ -10,13 +10,15 @@ namespace DisplayBoard.App.Views.Displays;
 public partial class VideoView : UserControl
 {
     private VideoViewModel? _vm;
+    /// <summary>Tăng mỗi lần phát lại: lỗi của video trước báo muộn thì không chuyển cảnh nhầm video sau.</summary>
+    private int _playback;
 
     public VideoView()
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as VideoViewModel);
         Loaded += (_, _) => { ApplyLayout(); Restart(); };
-        Unloaded += (_, _) => Media.Stop();
+        Unloaded += (_, _) => { _playback++; Media.Stop(); };
     }
 
     private void Attach(VideoViewModel? vm)
@@ -48,6 +50,7 @@ public partial class VideoView : UserControl
     {
         if (_vm is null || !IsLoaded)
             return;
+        _playback++;
         VideoError.Visibility = Visibility.Collapsed;
         Media.Visibility = Visibility.Visible;
         Media.Stop();
@@ -111,8 +114,9 @@ public partial class VideoView : UserControl
         Media.Visibility = Visibility.Collapsed;
         VideoError.Visibility = Visibility.Visible;
         var vm = _vm;
+        var playback = _playback;
         await Task.Delay(TimeSpan.FromSeconds(5));
-        if (vm is not null && ReferenceEquals(vm, _vm) && IsLoaded)
+        if (vm is not null && ReferenceEquals(vm, _vm) && playback == _playback && IsLoaded)
             vm.OnEnded();
     }
 }
