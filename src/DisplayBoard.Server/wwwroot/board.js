@@ -278,7 +278,7 @@
         ], ['', '', '', '', '', '', 'b c-actual', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
       }).join('');
       var m = s.summary;
-      var total = cells(['<div class="grow b">TỔNG</div>', '', num(m.workers), dec1(m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), '<span style="font-size:31px">' + pct(m.dailyRate) + '</span>',
+      var total = cells(['<div class="grow b c">TỔNG</div>', '', num(m.workers), dec1(m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), '<span style="font-size:31px">' + pct(m.dailyRate) + '</span>',
         m.carriedShortfall > 0 ? num(m.carriedShortfall) : '', '—', num(m.lineMonthCumulative), '—', '—'],
         ['', 'b', 'b', 'b', 'b', 'b', 'b c-actual', 'b', 'b c-near', 'b', 'b', 'b', 'b']);
       var pc = this.pageCount(s);

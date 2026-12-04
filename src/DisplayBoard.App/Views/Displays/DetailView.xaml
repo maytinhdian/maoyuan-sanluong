@@ -97,7 +97,7 @@
                         <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                         <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="TỔNG" Style="{StaticResource TableCellText}" FontSize="38" FontWeight="Bold" />
+                    <TextBlock Text="TỔNG" Style="{StaticResource TableCellText}" FontSize="38" FontWeight="Bold" HorizontalAlignment="Center" />
                     <TextBlock Grid.Column="2" Text="{Binding TotalWorkers}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="3" Text="{Binding TotalPphTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="5" Text="{Binding TotalDailyTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
