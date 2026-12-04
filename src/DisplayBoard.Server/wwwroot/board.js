@@ -267,12 +267,13 @@
         }).join('');
       }
       // Tiêu đề một dòng, chữ ngắn, canh giữa cột: không dòng nào bị gãy làm hai.
+      function s30(v) { return '<span style="font-size:30px">' + v + '</span>'; }   // Người, MT/giờ, MT ngày: nhỏ hơn 2px
       var head = cells(['<div class="grow">Chuyền · Mã hàng</div>', 'Giờ', 'Người', 'PPH', 'MT/giờ', 'MT ngày', 'Thực tế', '%', 'Cần bù', 'MT tháng', 'Lũy kế', 'Thiếu tháng', '% tháng'], null, true);
       var rows = s.products.slice(page * 10, page * 10 + 10).map(function (p, i) {
         return '<div class="tr' + ((page * 10 + i + 1) % 2 === 0 ? ' alt' : '') + '" style="height:66px;font-size:32px">' + cells([
           '<div class="grow" style="display:flex;align-items:center;min-width:0"><span style="width:10px;height:36px;border-radius:3px;margin-right:14px;flex:none;background:' +
             color(p.color) + '"></span><span class="sb ell">' + esc(title(p)) + '</span></div>',
-          '<span class="t2" style="font-size:24px">' + num(p.shiftHours) + '</span>', num(p.workers), dec1(p.pphTarget), num(p.hourlyTarget), num(p.dailyTarget), num(p.dailyActual), '<span style="font-size:27px">' + pct(p.dailyRate) + '</span>',
+          '<span class="t2" style="font-size:24px">' + num(p.shiftHours) + '</span>', s30(num(p.workers)), dec1(p.pphTarget), s30(num(p.hourlyTarget)), s30(num(p.dailyTarget)), num(p.dailyActual), '<span style="font-size:27px">' + pct(p.dailyRate) + '</span>',
           p.carriedShortfall > 0 ? num(p.carriedShortfall) : '', num(p.monthTarget), num(p.monthCumulative), num(p.monthRemaining), pct(p.monthRate)
         ], ['', '', '', '', '', '', 'b c-actual', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
       }).join('');

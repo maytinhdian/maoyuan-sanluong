@@ -65,10 +65,10 @@
                                     <TextBlock Text="{Binding Title}" Style="{StaticResource TableCellText}" FontSize="32" FontWeight="SemiBold" />
                                 </DockPanel>
                                 <TextBlock Grid.Column="1" Text="{Binding ShiftHours}" Style="{StaticResource Num}" FontSize="24" Foreground="{StaticResource TextSecondary}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Workers}" Style="{StaticResource Num}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Workers}" Style="{StaticResource Num}" FontSize="30" />
                                 <TextBlock Grid.Column="3" Text="{Binding PphTarget}" Style="{StaticResource Num}" />
-                                <TextBlock Grid.Column="4" Text="{Binding HourlyTarget}" Style="{StaticResource Num}" />
-                                <TextBlock Grid.Column="5" Text="{Binding DailyTarget}" Style="{StaticResource Num}" />
+                                <TextBlock Grid.Column="4" Text="{Binding HourlyTarget}" Style="{StaticResource Num}" FontSize="30" />
+                                <TextBlock Grid.Column="5" Text="{Binding DailyTarget}" Style="{StaticResource Num}" FontSize="30" />
                                 <TextBlock Grid.Column="6" Text="{Binding DailyActual}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="#FFE14D" />
                                 <TextBlock Grid.Column="7" Text="{Binding DailyRate}" Style="{StaticResource Num}" FontSize="27" FontWeight="Bold"
                                            Foreground="{Binding DailyStatus, Converter={StaticResource StatusBrush}, ConverterParameter=text}" />
