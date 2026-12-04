@@ -348,8 +348,9 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
                     // Số người và PPH mục tiêu của ngày làm gần nhất trước đó: trang quản lý điền sẵn cho dòng chưa nhập.
                     LastWorkers = data.Entries.Where(x => ProductionData.Same(x.LineCode, l.Code) && x.Date < date && x.Workers is not null)
                         .OrderByDescending(x => x.Date).Select(x => x.Workers).FirstOrDefault(),
-                    LastPph = data.Entries.Where(x => ProductionData.Same(x.LineCode, l.Code) && x.Date < date && x.PphTarget is not null)
-                        .OrderByDescending(x => x.Date).Select(x => x.PphTarget).FirstOrDefault(),
+                    // PPH lấy đúng ngày làm gần nhất (kể cả khi ngày đó bỏ PPH để nhập MT/giờ tay), không lùi về PPH cũ hơn.
+                    LastPph = data.Entries.Where(x => ProductionData.Same(x.LineCode, l.Code) && x.Date < date)
+                        .MaxBy(x => x.Date)?.PphTarget,
                 };
             }),
             Defects = data.Defects.Where(d => d.Date == date).OrderBy(d => d.Id).Select(d => new
