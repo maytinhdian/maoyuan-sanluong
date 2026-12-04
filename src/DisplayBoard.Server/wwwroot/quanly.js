@@ -198,8 +198,8 @@
     const shifts = c.shifts.filter((s) => s.active).map((s) => ({ value: s.code, label: s.code + ' (' + fmt(s.hours) + 'h)' }));
     const reasons = c.reasons.map((r) => ({ value: r.name, label: r.name }));
     const sel = (opts, v) => cell({ type: 'select', options: opts }, v);
-    const head = ['Chuyền', 'Mã sản phẩm', 'Ca', 'MT/giờ'].concat(Array.from({ length: 12 }, (_, i) => 'G' + (i + 1)))
-      .concat(['Tổng', 'MT ngày', '%', 'Lỗi', 'Công nhân', 'Dừng máy (phút)', 'Lý do', 'Trạng thái', 'Ghi chú', '']);
+    const head = ['Chuyền', 'Mã sản phẩm', 'Ca', 'Số người', 'MT/giờ'].concat(Array.from({ length: 12 }, (_, i) => 'G' + (i + 1)))
+      .concat(['Tổng', 'MT ngày', '%', 'PPH', 'Lỗi', 'Dừng máy (phút)', 'Lý do', 'Trạng thái', 'Ghi chú', '']);
     const t = $('dayTable');
     t.innerHTML = '<thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody></tbody>';
     day.lines.forEach((l) => {
@@ -209,16 +209,21 @@
       // % đạt như cột % HOÀN THÀNH của HIEN_THI (đã nhân 100).
       const rate = l.dailyRate == null ? '' : Math.round(l.dailyRate) + '%';
       const rateCls = l.dailyRate == null ? '' : l.dailyRate >= 100 ? 'ok' : l.dailyRate >= 90 ? 'low' : 'bad';
+      // PPH = thực tế ÷ (số người × giờ đã chạy); màu so với PPH mục tiêu = MT/giờ ÷ số người.
+      const pph = l.pph == null ? '' : (Math.round(l.pph * 10) / 10).toFixed(1).replace('.', ',') +
+        (l.pphTarget == null ? '' : '<span class="t2 small"> / ' + (Math.round(l.pphTarget * 10) / 10).toFixed(1).replace('.', ',') + '</span>');
+      const pphCls = l.pph == null || !l.pphTarget ? '' : l.pph >= l.pphTarget ? 'ok' : l.pph >= l.pphTarget * 0.9 ? 'low' : 'bad';
       const td = (label, cls, html) => '<td' + (label ? lbl(label) : '') + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>';
       const slots = e.slots || [];
       tr.innerHTML = td('', 'head', '<b>' + esc(l.name) + '</b>' + (l.active ? '' : ' <span class="t2 small">(ngừng)</span>')) +
         td('Mã sản phẩm', '', sel(products, e.productCode)) + td('Ca', 'c2', sel(shifts, e.shiftCode)) +
+        td('Số người', 'c2', '<input class="n" inputmode="numeric" title="Số công nhân đi làm, dùng tính PPH" value="' + esc(e.workers != null ? e.workers : !l.entry && l.lastWorkers != null ? l.lastWorkers : '') + '">') +
         td('MT/giờ', 'c2', '<input class="n" inputmode="decimal" value="' + esc(e.hourlyTarget == null ? '' : e.hourlyTarget) + '">') +
         Array.from({ length: 12 }, (_, i) => td('G' + (i + 1) + (slots[i] ? ' · ' + slots[i].split('-')[0] : ''), 'c1 hr',
           '<input class="h" inputmode="decimal" title="' + esc(slots[i] || '') + '" value="' + esc(e.hours[i] == null ? '' : e.hours[i]) + '">')).join('') +
         td('Tổng', 'num c1', '<b>' + (l.entry ? fmt(e.actual) : '') + '</b>') + td('MT ngày', 'num c1', fmt(e.dailyTarget)) +
-        td('% đạt', 'num c1 ' + rateCls, rate) + td('Lỗi', 'num c1', fmt(l.defects)) +
-        td('Công nhân', 'c2', '<input class="n" inputmode="decimal" value="' + esc(e.workers == null ? '' : e.workers) + '">') +
+        td('% đạt', 'num c1 ' + rateCls, rate) +
+        td('PPH', 'num c1 ' + pphCls, pph) + td('Lỗi', 'num c1', fmt(l.defects)) +
         td('Dừng máy (phút)', 'c2', '<input class="n" inputmode="decimal" value="' + esc(e.downtimeMinutes == null ? '' : e.downtimeMinutes) + '">') +
         td('Lý do', '', sel(reasons, e.reason)) +
         td('Trạng thái', '', '<input class="s" value="' + esc(e.status || '') + '">') +
@@ -243,10 +248,10 @@
   async function saveEntry(line, tr) {
     const inputs = tr.querySelectorAll('input, select');
     const v = Array.from(inputs).map((i) => i.value);
-    // Thứ tự ô: mã SP, ca, MT/giờ, 12 giờ, công nhân, dừng máy, lý do, trạng thái, ghi chú.
+    // Thứ tự ô: mã SP, ca, số người, MT/giờ, 12 giờ, dừng máy, lý do, trạng thái, ghi chú.
     const body = {
-      line: line.code, date: state.day.date, productCode: text(v[0]), shiftCode: text(v[1]), hourlyTarget: num(v[2]),
-      hours: v.slice(3, 15).map(num), workers: num(v[15]), downtimeMinutes: num(v[16]), reason: text(v[17]), status: text(v[18]), note: text(v[19])
+      line: line.code, date: state.day.date, productCode: text(v[0]), shiftCode: text(v[1]), workers: num(v[2]), hourlyTarget: num(v[3]),
+      hours: v.slice(4, 16).map(num), downtimeMinutes: num(v[16]), reason: text(v[17]), status: text(v[18]), note: text(v[19])
     };
     if ([body.hourlyTarget, body.workers, body.downtimeMinutes].concat(body.hours).some((n) => n != null && isNaN(n)))
       throw new Error(line.name + ': có ô không phải số.');

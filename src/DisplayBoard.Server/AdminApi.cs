@@ -74,7 +74,7 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
             return Day(Store.Load(), date);
         }));
 
-        // Chép kế hoạch (mã sản phẩm, ca, mục tiêu) của ngày làm gần nhất sang ngày này cho các chuyền chưa có dòng.
+        // Chép kế hoạch (mã sản phẩm, ca, mục tiêu, số người) của ngày làm gần nhất sang ngày này cho các chuyền chưa có dòng.
         app.MapPost("/api/quanly/copy-plan", (HttpContext http, DateOnly date) => Run(http, user =>
         {
             var data = Store.Load();
@@ -84,7 +84,7 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
                         && e.ProductCode is not null && e.ShiftCode is not null && e.HourlyTarget is not null)
                     .MaxBy(e => e.Date);
                 if (last is not null)
-                    Store.SavePlan(date, line.Code, last.ProductCode!, last.ShiftCode!, last.HourlyTarget!.Value, user.Name);
+                    Store.SavePlan(date, line.Code, last.ProductCode!, last.ShiftCode!, last.HourlyTarget!.Value, user.Name, last.Workers);
             }
             return Day(Store.Load(), date);
         }));
@@ -338,6 +338,11 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
                     },
                     shown?.DailyRate,
                     shown?.Defects,
+                    shown?.Pph,
+                    shown?.PphTarget,
+                    // Số người của ngày làm gần nhất trước đó: trang quản lý điền sẵn cho dòng chưa nhập.
+                    LastWorkers = data.Entries.Where(x => ProductionData.Same(x.LineCode, l.Code) && x.Date < date && x.Workers is not null)
+                        .OrderByDescending(x => x.Date).Select(x => x.Workers).FirstOrDefault(),
                 };
             }),
             Defects = data.Defects.Where(d => d.Date == date).OrderBy(d => d.Id).Select(d => new
