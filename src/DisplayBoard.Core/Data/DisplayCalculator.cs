@@ -162,7 +162,7 @@ public static class DisplayCalculator
             Workers = Sum(l => l.Workers),
             Pph = manHours == 0 ? null : Math.Round(withPph.Sum(l => l.DailyActual ?? 0) / manHours, 2),
             PphTarget = pphTargets.Count == 0 || pphTargets.Count != withPph.Count || workers == 0
-                ? null : Math.Round(pphTargets.Sum(l => l.PphTarget!.Value * l.Workers!.Value) / workers, 2),   // bình quân theo số người
+                ? null : Math.Round(pphTargets.Sum(l => l.PphTarget!.Value * l.Workers!.Value * l.RunHours!.Value) / manHours, 2),   // bình quân theo người × giờ, như PPH thực tế
             CarriedShortfall = Sum(l => l.CarriedShortfall),
             LineMonthCumulative = Sum(l => l.LineMonthCumulative),
             Defects = defects,
