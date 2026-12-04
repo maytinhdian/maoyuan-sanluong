@@ -154,6 +154,16 @@ public sealed class EntryApiTests : IAsyncLifetime
         Assert.Equal("883", entry.ProductCode);
         Assert.Equal("8H", entry.ShiftCode);
         Assert.Equal(50, entry.HourlyTarget);
+        Assert.Null(entry.Workers);
+
+        // Số công nhân (để tính PPH) lưu cùng kế hoạch; gửi lại kế hoạch không kèm số người thì giữ số cũ.
+        job = await PostAsync("/api/nhap/plan", new { line = "Chuyền 5", productCode = "883", shiftCode = "8H", hourlyTarget = 50, workers = 22 });
+        Assert.Equal("Done", (await WaitAsync(job)).GetProperty("status").GetString());
+        Assert.Equal(22, Entry("Chuyền 5")!.Workers);
+        job = await PostAsync("/api/nhap/plan", new { line = "Chuyền 5", productCode = "883", shiftCode = "8H", hourlyTarget = 60 });
+        Assert.Equal("Done", (await WaitAsync(job)).GetProperty("status").GetString());
+        Assert.Equal(22, Entry("Chuyền 5")!.Workers);
+        Assert.Equal(60, Entry("Chuyền 5")!.HourlyTarget);
     }
 
     [Fact]

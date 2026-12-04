@@ -27,6 +27,8 @@ public sealed partial class DetailViewModel : DisplayViewModelBase
     [ObservableProperty] private string? _pageText;
 
     // Dòng tổng
+    [ObservableProperty] private string _totalPph = "";
+    [ObservableProperty] private ProgressStatus _totalPphStatus;
     [ObservableProperty] private string _totalDailyTarget = "";
     [ObservableProperty] private string _totalDailyActual = "";
     [ObservableProperty] private string _totalDailyRate = "";
@@ -41,6 +43,8 @@ public sealed partial class DetailViewModel : DisplayViewModelBase
         _all = ProductRow.From(snapshot.Products);
         PageCount = DetailViewDefinition.PageCount(snapshot);
         var s = snapshot.Summary;
+        TotalPph = Format.Decimal1(s.Pph);
+        TotalPphStatus = s.PphStatus;
         TotalDailyTarget = Format.Number(s.DailyTarget);
         TotalDailyActual = Format.Number(s.DailyActual);
         TotalDailyRate = Format.Percent(s.DailyRate);

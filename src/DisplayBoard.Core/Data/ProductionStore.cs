@@ -69,16 +69,20 @@ public sealed class ProductionStore : IDisposable
 
     // ---------- Ghi: nhập liệu hằng ngày ----------
 
-    /// <summary>Kế hoạch của chuyền trong ngày (mã sản phẩm, ca, mục tiêu mỗi giờ). Chưa có dòng thì tạo.</summary>
-    public void SavePlan(DateOnly date, string lineCode, string productCode, string shiftCode, decimal hourlyTarget, string user)
+    /// <summary>
+    /// Kế hoạch của chuyền trong ngày (mã sản phẩm, ca, mục tiêu mỗi giờ, số công nhân). Chưa có dòng thì tạo.
+    /// <paramref name="workers"/> null thì giữ số công nhân đang có.
+    /// </summary>
+    public void SavePlan(DateOnly date, string lineCode, string productCode, string shiftCode, decimal hourlyTarget, string user, decimal? workers = null)
     {
         Write(user, $"Kế hoạch {lineCode} {Day(date)}", tx =>
         {
             var before = DescribeEntry(date, lineCode);
             Execute("""
-                INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio) VALUES($ngay, $chuyen, $sp, $ca, $mt)
-                ON CONFLICT(ngay, ma_chuyen) DO UPDATE SET ma_san_pham = excluded.ma_san_pham, ma_ca = excluded.ma_ca, muc_tieu_gio = excluded.muc_tieu_gio
-                """, ("$ngay", Day(date)), ("$chuyen", lineCode), ("$sp", productCode), ("$ca", shiftCode), ("$mt", hourlyTarget));
+                INSERT INTO nhap_lieu(ngay, ma_chuyen, ma_san_pham, ma_ca, muc_tieu_gio, so_cong_nhan) VALUES($ngay, $chuyen, $sp, $ca, $mt, $cn)
+                ON CONFLICT(ngay, ma_chuyen) DO UPDATE SET ma_san_pham = excluded.ma_san_pham, ma_ca = excluded.ma_ca, muc_tieu_gio = excluded.muc_tieu_gio,
+                    so_cong_nhan = COALESCE(excluded.so_cong_nhan, nhap_lieu.so_cong_nhan)
+                """, ("$ngay", Day(date)), ("$chuyen", lineCode), ("$sp", productCode), ("$ca", shiftCode), ("$mt", hourlyTarget), ("$cn", workers));
             return (before, DescribeEntry(date, lineCode));
         });
     }

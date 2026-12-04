@@ -10,8 +10,11 @@ public sealed record ShiftInfo(string Code, string? Name, decimal Hours, IReadOn
 
 public sealed record ProductOption(string Code, string? Name);
 
-/// <summary>Kế hoạch của một chuyền trong ngày: cột MÃ SẢN PHẨM, MÃ CA, MỤC TIÊU MỖI GIỜ của NHAP_LIEU.</summary>
-public sealed record DayPlan(string ProductCode, string ShiftCode, decimal HourlyTarget);
+/// <summary>
+/// Kế hoạch của một chuyền trong ngày: cột MÃ SẢN PHẨM, MÃ CA, MỤC TIÊU MỖI GIỜ của NHAP_LIEU,
+/// kèm SỐ CÔNG NHÂN (dùng tính PPH; null = không đổi số đã có).
+/// </summary>
+public sealed record DayPlan(string ProductCode, string ShiftCode, decimal HourlyTarget, decimal? Workers = null);
 
 public sealed record HourValue(int Number, TimeOnly? Start, TimeOnly? End, decimal? Quantity, decimal? Target);
 

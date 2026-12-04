@@ -46,6 +46,7 @@ public sealed class EntryService
     public const int MaxPhotoBytes = 8 * 1024 * 1024;
     public const int MaxNoteLength = 200;
     private const decimal MaxQuantity = 100_000;
+    private const decimal MaxWorkers = 1_000;
     private const int HistoryLimit = 300;
 
     private readonly IConfigurationService _config;
@@ -179,10 +180,13 @@ public sealed class EntryService
             ?? throw new EntryException($"Mã ca \"{plan.ShiftCode}\" không có trong danh sách ca.");
         if (plan.HourlyTarget is <= 0 or > MaxQuantity)
             throw new EntryException("Mục tiêu mỗi giờ phải lớn hơn 0.");
+        if (plan.Workers is { } w && (w <= 0 || w > MaxWorkers || w != Math.Floor(w)))
+            throw new EntryException($"Số công nhân phải là số nguyên từ 1 đến {MaxWorkers}.");
 
         var day = context.Line!;
-        return Run(user, day.Line, "plan", $"Kế hoạch · {product} · ca {shift} · {plan.HourlyTarget:N0}/giờ",
-            store => store.SavePlan(context.Date, def.Code, product, shift, plan.HourlyTarget, user.Name));
+        var summary = $"Kế hoạch · {product} · ca {shift} · {plan.HourlyTarget:N0}/giờ" + (plan.Workers is { } n ? $" · {n:N0} người" : "");
+        return Run(user, day.Line, "plan", summary,
+            store => store.SavePlan(context.Date, def.Code, product, shift, plan.HourlyTarget, user.Name, plan.Workers));
     }
 
     public async Task<EntryJobInfo> SubmitDefectAsync(
@@ -228,7 +232,7 @@ public sealed class EntryService
     private static void EnsureRow(ProductionStore store, DateOnly date, LineDef line, LineDay day, EntryUser user)
     {
         if (!day.HasRow && day.Plan is { } plan)
-            store.SavePlan(date, line.Code, plan.ProductCode, plan.ShiftCode, plan.HourlyTarget, user.Name);
+            store.SavePlan(date, line.Code, plan.ProductCode, plan.ShiftCode, plan.HourlyTarget, user.Name, plan.Workers);
     }
 
     private async Task<(EntryContext Context, LineDef Line)> CheckAsync(EntryUser user, string line, CancellationToken ct)
@@ -355,7 +359,7 @@ public sealed class EntryService
     private static ShiftInfo ToShiftInfo(ShiftDef s) => new(s.Code, s.Name, s.Hours, s.Slots());
 
     private static DayPlan? Plan(DayEntry e) =>
-        e.ProductCode is null || e.ShiftCode is null || e.HourlyTarget is null ? null : new DayPlan(e.ProductCode, e.ShiftCode, e.HourlyTarget.Value);
+        e.ProductCode is null || e.ShiftCode is null || e.HourlyTarget is null ? null : new DayPlan(e.ProductCode, e.ShiftCode, e.HourlyTarget.Value, e.Workers);
 
     /// <summary>Kế hoạch đủ (mã sản phẩm, ca, mục tiêu) của ngày gần nhất trước <paramref name="date"/>.</summary>
     private static (DayPlan Plan, DateOnly Date)? PreviousPlan(ProductionData data, DateOnly date, string lineCode) =>

@@ -187,6 +187,7 @@
 
     $('pProduct').textContent = hasPlan ? day.plan.productCode : '–';
     $('pShift').textContent = hasPlan ? day.plan.shiftCode + ' · ' + fmt(day.plan.hourlyTarget) : '–';
+    $('pWorkers').textContent = hasPlan && day.plan.workers != null ? fmt(day.plan.workers) : '–';
     $('pActual').textContent = fmt(day.actual) + ' / ' + fmt(day.dailyTarget);
     const pct = day.dailyTarget ? Math.min(100, day.actual / day.dailyTarget * 100) : 0;
     $('pBar').style.width = pct + '%';
@@ -239,6 +240,7 @@
     fill($('fProduct'), c.products.map((p) => [p.code, p.name ? p.code + ' · ' + p.name : p.code]), day.plan && day.plan.productCode);
     fill($('fShift'), c.shifts.map((s) => [s.code, s.name ? s.code + ' · ' + s.name : s.code]), day.plan && day.plan.shiftCode);
     $('fTarget').value = day.plan ? day.plan.hourlyTarget : '';
+    $('fWorkers').value = day.plan && day.plan.workers != null ? day.plan.workers : '';
     $('cancelPlan').classList.toggle('hidden', !day.plan);
     if ($('planForm').classList.contains('hidden')) {
       $('planForm').classList.remove('hidden');
@@ -369,8 +371,11 @@
     const day = state.context.line;
     const hourlyTarget = Number($('fTarget').value);
     if (!(hourlyTarget > 0)) { toast('Nhập mục tiêu mỗi giờ.', true); return; }
+    const workersText = $('fWorkers').value.trim();
+    const workers = workersText === '' ? null : Number(workersText);
+    if (workers != null && !(workers >= 1 && Number.isInteger(workers))) { toast('Số công nhân phải là số nguyên lớn hơn 0.', true); return; }
     const ok = await submit($('savePlan'), () => api('/api/nhap/plan', {
-      method: 'POST', json: { line: day.line, productCode: $('fProduct').value, shiftCode: $('fShift').value, hourlyTarget }
+      method: 'POST', json: { line: day.line, productCode: $('fProduct').value, shiftCode: $('fShift').value, hourlyTarget, workers }
     }));
     if (ok) hidePlanForm();
   }

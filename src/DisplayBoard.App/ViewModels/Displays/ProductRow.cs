@@ -33,6 +33,9 @@ public sealed class ProductRow(ProductDaily p, int index)
     public string TargetToNow { get; } = Format.Number(p.TargetToNow);
     public string HourlyProgress { get; } = Format.Percent(p.HourlyProgress);
     public ProgressStatus HourlyStatus { get; } = p.HourlyStatus;
+    /// <summary>PPH = thực tế ÷ (số công nhân × số giờ đã chạy), 1 số lẻ.</summary>
+    public string Pph { get; } = Format.Decimal1(p.Pph);
+    public ProgressStatus PphStatus { get; } = p.PphStatus;
     public string Remaining { get; } = Format.Number(p.Remaining);
 
     /// <summary>Phần còn thiếu của ngày làm việc trước (cột Excel), rỗng khi không thiếu.</summary>

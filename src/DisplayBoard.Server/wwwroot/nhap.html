@@ -45,6 +45,7 @@
       <div class="card" id="planCard">
         <div class="kv"><span class="t2">Mã sản phẩm</span><b id="pProduct">–</b></div>
         <div class="kv"><span class="t2">Ca · Mục tiêu/giờ</span><b id="pShift">–</b></div>
+        <div class="kv"><span class="t2">Số công nhân</span><b id="pWorkers">–</b></div>
         <div class="kv"><span class="t2">Đã làm / Mục tiêu ngày</span><b id="pActual">–</b></div>
         <div class="prog"><i id="pBar"></i></div>
         <div class="card-foot"><span id="planNote" class="t2 small"></span><button class="link" id="editPlan">Sửa kế hoạch</button></div>
@@ -59,6 +60,8 @@
         <select id="fShift"></select>
         <label class="lbl">MỤC TIÊU MỖI GIỜ (PCS)<span class="zh">每小时目标产量</span></label>
         <input id="fTarget" type="number" inputmode="numeric" min="1">
+        <label class="lbl">SỐ CÔNG NHÂN<span class="zh">人数</span></label>
+        <input id="fWorkers" type="number" inputmode="numeric" min="1" step="1" placeholder="Dùng để tính PPH">
         <div class="row2"><button class="ghost" id="cancelPlan">Huỷ</button><button class="go small-go" id="savePlan">Lưu kế hoạch</button></div>
       </div>
 
