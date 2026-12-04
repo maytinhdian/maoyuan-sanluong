@@ -59,7 +59,7 @@ internal sealed class EntryApi(EntryService entry, Func<DisplayConfiguration> co
 
     public sealed record LoginRequest(string? Pin);
     public sealed record HourlyRequest(string? Line, int Hour, decimal? Quantity);
-    public sealed record PlanRequest(string? Line, string? ProductCode, string? ShiftCode, decimal HourlyTarget);
+    public sealed record PlanRequest(string? Line, string? ProductCode, string? ShiftCode, decimal HourlyTarget, decimal? Workers = null, decimal? PphTarget = null);
 
     public void Map(WebApplication app)
     {
@@ -103,7 +103,7 @@ internal sealed class EntryApi(EntryService entry, Func<DisplayConfiguration> co
 
         app.MapPost("/api/nhap/plan", (HttpContext http, PlanRequest request) =>
             WithUser(http, (user, ct) => entry.SubmitPlanAsync(user, Required(request.Line, "chuyền"),
-                new DayPlan(Required(request.ProductCode, "mã sản phẩm"), Required(request.ShiftCode, "mã ca"), request.HourlyTarget), ct)));
+                new DayPlan(Required(request.ProductCode, "mã sản phẩm"), Required(request.ShiftCode, "mã ca"), request.HourlyTarget, request.Workers, request.PphTarget), ct)));
 
         // Thêm CancellationToken để lambda không bị hiểu là RequestDelegate (sẽ bỏ qua kết quả trả về).
         app.MapPost("/api/nhap/defect", (HttpContext http, CancellationToken _) =>

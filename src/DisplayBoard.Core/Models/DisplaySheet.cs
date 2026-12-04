@@ -20,6 +20,14 @@ public sealed record LineRecord
     public decimal? HoursEntered { get; init; }
     public decimal? TargetToNow { get; init; }
     public decimal? HourlyProgress { get; init; }
+    /// <summary>Số công nhân của chuyền trong ngày (NHAP_LIEU cột SỐ CÔNG NHÂN).</summary>
+    public decimal? Workers { get; init; }
+    /// <summary>Số giờ đã chạy: tổng độ dài các khung giờ đã nhập sản lượng (giờ cuối đợt có thể ngắn hơn 1 giờ).</summary>
+    public decimal? RunHours { get; init; }
+    /// <summary>PPH = thực tế ÷ (số công nhân × số giờ đã chạy): số sản phẩm một người làm trong một giờ.</summary>
+    public decimal? Pph { get; init; }
+    /// <summary>PPH mục tiêu = mục tiêu mỗi giờ ÷ số công nhân.</summary>
+    public decimal? PphTarget { get; init; }
     public DateOnly? PreviousDay { get; init; }
     public decimal? CarriedShortfall { get; init; }
     public decimal? MonthTarget { get; init; }

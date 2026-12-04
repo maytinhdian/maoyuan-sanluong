@@ -23,7 +23,7 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
     private ProductionStore Store => maintenance.Database.Store;
 
     public sealed record EntryRequest(string? Line, DateOnly Date, string? ProductCode, string? ShiftCode, decimal? HourlyTarget,
-        List<decimal?>? Hours, decimal? Workers, string? Reason, decimal? DowntimeMinutes, string? Status, string? Note);
+        List<decimal?>? Hours, decimal? Workers, string? Reason, decimal? DowntimeMinutes, string? Status, string? Note, decimal? PphTarget = null);
     public sealed record DefectRequest(long Id, DateOnly Date, string? Time, string? Line, string? DefectType, decimal? Quantity, string? Note);
     public sealed record TargetsRequest(DateOnly Month, List<TargetItem>? Targets);
     public sealed record TargetItem(string? ProductCode, decimal Target, string? Note);
@@ -56,11 +56,16 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
             var hours = (request.Hours ?? []).Take(DayEntry.MaxHours).ToList();
             while (hours.Count < DayEntry.MaxHours)
                 hours.Add(null);
-            if (hours.Any(h => h is < 0) || request.HourlyTarget is < 0 || request.Workers is < 0 || request.DowntimeMinutes is < 0)
+            if (hours.Any(h => h is < 0) || request.HourlyTarget is < 0 || request.Workers is < 0 || request.DowntimeMinutes is < 0 || request.PphTarget is < 0)
                 throw new EntryException("Số không được âm.");
+            var pph = request.PphTarget is > 0 ? request.PphTarget : null;
+            if (pph is not null && request.Workers is not > 0)
+                throw new EntryException($"{line.Name}: có PPH mục tiêu thì phải nhập số người để tính MT/giờ.");
             Store.SaveEntry(new DayEntry
             {
-                Date = request.Date, LineCode = line.Code, ProductCode = product, ShiftCode = shift, HourlyTarget = request.HourlyTarget,
+                Date = request.Date, LineCode = line.Code, ProductCode = product, ShiftCode = shift, PphTarget = pph,
+                // Có PPH thì MT/giờ = PPH × số người.
+                HourlyTarget = DayEntry.TargetFromPph(pph, request.Workers) ?? request.HourlyTarget,
                 Hours = hours, Workers = request.Workers, Reason = request.Reason, DowntimeMinutes = request.DowntimeMinutes,
                 Status = request.Status, Note = request.Note,
             }, user.Name);
@@ -74,7 +79,7 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
             return Day(Store.Load(), date);
         }));
 
-        // Chép kế hoạch (mã sản phẩm, ca, mục tiêu) của ngày làm gần nhất sang ngày này cho các chuyền chưa có dòng.
+        // Chép kế hoạch (mã sản phẩm, ca, mục tiêu, số người, PPH mục tiêu) của ngày làm gần nhất sang ngày này cho các chuyền chưa có dòng.
         app.MapPost("/api/quanly/copy-plan", (HttpContext http, DateOnly date) => Run(http, user =>
         {
             var data = Store.Load();
@@ -84,7 +89,7 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
                         && e.ProductCode is not null && e.ShiftCode is not null && e.HourlyTarget is not null)
                     .MaxBy(e => e.Date);
                 if (last is not null)
-                    Store.SavePlan(date, line.Code, last.ProductCode!, last.ShiftCode!, last.HourlyTarget!.Value, user.Name);
+                    Store.SavePlan(date, line.Code, last.ProductCode!, last.ShiftCode!, last.HourlyTarget!.Value, user.Name, last.Workers, last.PphTarget);
             }
             return Day(Store.Load(), date);
         }));
@@ -333,7 +338,7 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
                     l.Code, l.Name, l.Active,
                     Entry = e is null ? null : new
                     {
-                        e.ProductCode, e.ShiftCode, e.HourlyTarget, e.Hours, e.Workers, e.Reason, e.DowntimeMinutes, e.Status, e.Note,
+                        e.ProductCode, e.ShiftCode, e.HourlyTarget, e.Hours, e.Workers, e.PphTarget, e.Reason, e.DowntimeMinutes, e.Status, e.Note,
                         DailyTarget = DisplayCalculator.DailyTarget(data, e),
                         Actual = e.HoursTotal,
                         Slots = data.Shifts.FirstOrDefault(s => ProductionData.Same(s.Code, e.ShiftCode))?.Slots()
@@ -341,6 +346,14 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
                     },
                     shown?.DailyRate,
                     shown?.Defects,
+                    shown?.Pph,
+                    shown?.PphTarget,
+                    // Số người và PPH mục tiêu của ngày làm gần nhất trước đó: trang quản lý điền sẵn cho dòng chưa nhập.
+                    LastWorkers = data.Entries.Where(x => ProductionData.Same(x.LineCode, l.Code) && x.Date < date && x.Workers is not null)
+                        .OrderByDescending(x => x.Date).Select(x => x.Workers).FirstOrDefault(),
+                    // PPH lấy đúng ngày làm gần nhất (kể cả khi ngày đó bỏ PPH để nhập MT/giờ tay), không lùi về PPH cũ hơn.
+                    LastPph = data.Entries.Where(x => ProductionData.Same(x.LineCode, l.Code) && x.Date < date)
+                        .MaxBy(x => x.Date)?.PphTarget,
                 };
             }),
             Defects = data.Defects.Where(d => d.Date == date).OrderBy(d => d.Id).Select(d => new

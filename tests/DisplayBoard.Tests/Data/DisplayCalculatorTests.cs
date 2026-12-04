@@ -53,6 +53,41 @@ public sealed class DisplayCalculatorTests
     }
 
     [Fact]
+    public void Pph_is_output_per_worker_per_hour_run()
+    {
+        // Ca 8:00–11:30 và 12:30–17:00: giờ 4 chỉ có 30 phút (11:00–11:30).
+        var shift = new ShiftDef("8H", null, [new(new(8, 0), new(11, 30)), new(new(12, 30), new(17, 0))]);
+        var day = new DateOnly(2026, 12, 3);
+        var hours = new decimal?[DayEntry.MaxHours];
+        hours[0] = 100; hours[1] = 100; hours[2] = 100; hours[3] = 50;
+        var data = new ProductionData
+        {
+            Shifts = [shift],
+            Lines = [new("C1", "Chuyền 1"), new("C2", "Chuyền 2")],
+            Entries =
+            [
+                new DayEntry { Date = day, LineCode = "C1", ShiftCode = "8H", HourlyTarget = 120, Workers = 20, Hours = hours },
+                new DayEntry { Date = day, LineCode = "C2", ShiftCode = "8H", HourlyTarget = 100, Hours = hours },   // chưa nhập số công nhân
+            ],
+        };
+
+        var sheet = DisplayCalculator.Compute(data, day);
+        var c1 = sheet.Lines[0];
+        Assert.Equal(3.5m, c1.RunHours);                  // 3 giờ đủ + 30 phút
+        Assert.Equal(20, c1.Workers);
+        Assert.Equal(5m, c1.Pph);                          // 350 ÷ (20 × 3,5)
+        Assert.Equal(6m, c1.PphTarget);                    // 120 ÷ 20
+        Assert.Null(sheet.Lines[1].Pph);
+        Assert.Null(sheet.Lines[1].PphTarget);
+        // Dòng tổng chỉ tính các chuyền có PPH.
+        Assert.Equal(5m, sheet.Total!.Pph);
+        Assert.Equal(6m, sheet.Total.PphTarget);
+
+        var snapshot = DisplayBoard.Core.Processing.SnapshotBuilder.PphStatusOf(c1.Pph, c1.PphTarget);
+        Assert.Equal(DisplayBoard.Core.Models.ProgressStatus.Behind, snapshot);   // 5 / 6 = 83%
+    }
+
+    [Fact]
     public void Inactive_lines_are_not_shown()
     {
         var sheet = DisplayCalculator.Compute(SampleProduction.Create());

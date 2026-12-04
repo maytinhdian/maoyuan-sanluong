@@ -8,6 +8,8 @@ internal static class Format
 
     public static string Number(decimal value) => value.ToString("N0", Vi);
     public static string Number(decimal? value) => value is null ? "—" : Number(value.Value);
+    /// <summary>Một số lẻ, dấu phẩy thập phân (PPH 3,4).</summary>
+    public static string Decimal1(decimal? value) => value is null ? "—" : value.Value.ToString("0.0", Vi);
     public static string Percent(decimal? value) => value is null ? "—" : $"{value.Value:0}%";
     public static string Signed(decimal? value) => value switch
     {

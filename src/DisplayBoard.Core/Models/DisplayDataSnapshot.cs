@@ -30,6 +30,13 @@ public sealed record ProductDaily
     public decimal? TargetToNow { get; init; }
     public decimal? HourlyProgress { get; init; }
     public ProgressStatus HourlyStatus { get; init; }
+    public decimal? Workers { get; init; }
+    public decimal? RunHours { get; init; }
+    /// <summary>PPH = thực tế ÷ (số công nhân × số giờ đã chạy).</summary>
+    public decimal? Pph { get; init; }
+    public decimal? PphTarget { get; init; }
+    /// <summary>Trạng thái PPH so với PPH mục tiêu (≥100% đạt, ≥90% gần đạt).</summary>
+    public ProgressStatus PphStatus { get; init; }
     public DateOnly? PreviousDay { get; init; }
     public decimal? CarriedShortfall { get; init; }
     public decimal? MonthTarget { get; init; }
@@ -92,6 +99,12 @@ public sealed record ProductionSummary
     public decimal? Remaining { get; init; }
     public decimal? TargetToNow { get; init; }
     public decimal? HourlyProgress { get; init; }
+    /// <summary>PPH chung = tổng thực tế ÷ tổng (công nhân × giờ đã chạy) của các chuyền có nhập số công nhân.</summary>
+    public decimal? Pph { get; init; }
+    public decimal? PphTarget { get; init; }
+    public ProgressStatus PphStatus { get; init; }
+    /// <summary>Tổng số công nhân của các chuyền đã nhập số người.</summary>
+    public decimal? Workers { get; init; }
     public DateOnly? CarriedFromDate { get; init; }
     public decimal CarriedShortfall { get; init; }
     public int CarriedProductCount { get; init; }

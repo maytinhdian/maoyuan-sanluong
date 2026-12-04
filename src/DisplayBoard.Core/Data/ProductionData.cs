@@ -72,6 +72,16 @@ public sealed record DayEntry
     public string? Reason { get; init; }
     public decimal? DowntimeMinutes { get; init; }
 
+    /// <summary>
+    /// PPH mục tiêu của chuyền ngày này (nhân viên bấm giờ đo trên chuyền): số cái một người làm trong một giờ.
+    /// Có PPH và số công nhân thì MỤC TIÊU MỖI GIỜ = PPH × số công nhân (xem <see cref="TargetFromPph"/>).
+    /// </summary>
+    public decimal? PphTarget { get; init; }
+
+    /// <summary>MT/giờ = ROUND(PPH mục tiêu × số công nhân, 0). Thiếu một trong hai thì null (nhập MT/giờ tay như cũ).</summary>
+    public static decimal? TargetFromPph(decimal? pphTarget, decimal? workers) =>
+        pphTarget is > 0 && workers is > 0 ? Math.Round(pphTarget.Value * workers.Value, 0, MidpointRounding.AwayFromZero) : null;
+
     public bool HasHours => Hours.Any(h => h is not null);
     public decimal HoursTotal => Hours.Sum(h => h ?? 0);
 }

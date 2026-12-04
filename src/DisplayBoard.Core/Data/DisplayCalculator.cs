@@ -56,6 +56,14 @@ public static class DisplayCalculator
         decimal? targetToNow = hoursEntered is null || hourlyTarget is null || dailyTarget is null
             ? null : Math.Min(dailyTarget.Value, hoursEntered.Value * hourlyTarget.Value); // M = MIN(G, L*F)
 
+        // PPH (không có trong mẫu Excel V20): thực tế ÷ (số công nhân × số giờ đã chạy).
+        var workers = row?.Workers is > 0 ? row.Workers : null;
+        var runHours = RunHours(data, shiftCode, hours);
+        var pph = actual is null || workers is null || runHours is null or 0 ? null : (decimal?)Math.Round(actual.Value / (workers.Value * runHours.Value), 2);
+        // PPH mục tiêu: số bấm giờ nhập cho chuyền ngày này; không có thì suy ra từ MT/giờ ÷ số công nhân.
+        var pphTarget = row?.PphTarget is > 0 ? row.PphTarget
+            : hourlyTarget is null || workers is null ? null : (decimal?)Math.Round(hourlyTarget.Value / workers.Value, 2);
+
         // O: ngày làm trước của chuyền trong cùng tháng; AK: dòng của ngày đó; P: thiếu hôm trước.
         // Chỉ bù trong tháng: qua tháng mới thì phần thiếu tháng trước coi như tháng đó không đạt, không mang sang.
         var monthStart = new DateOnly(d.Year, d.Month, 1);
@@ -102,6 +110,10 @@ public static class DisplayCalculator
             HoursEntered = hoursEntered,
             TargetToNow = targetToNow,
             HourlyProgress = Percent(actual, targetToNow),                                           // N = H/M
+            Workers = workers,
+            RunHours = runHours,
+            Pph = pph,
+            PphTarget = pphTarget,
             PreviousDay = previousDay,
             CarriedShortfall = carried,
             MonthTarget = monthTarget,
@@ -131,6 +143,11 @@ public static class DisplayCalculator
         var actual = Sum(l => l.DailyActual);
         var toNow = Sum(l => l.TargetToNow);
         var defects = Sum(l => l.Defects);
+        // PPH chung chỉ tính các chuyền đã có PPH (có số công nhân và đã nhập giờ).
+        var withPph = lines.Where(l => l.Pph is not null).ToList();
+        var manHours = withPph.Sum(l => l.Workers!.Value * l.RunHours!.Value);
+        var workers = withPph.Sum(l => l.Workers!.Value);
+        var pphTargets = withPph.Where(l => l.PphTarget is not null).ToList();
         return new LineRecord
         {
             RowNumber = 5 + Math.Max(lines.Count, ExcelLineRows) + 1,
@@ -142,6 +159,10 @@ public static class DisplayCalculator
             Remaining = Sum(l => l.Remaining),
             TargetToNow = toNow,
             HourlyProgress = Percent(actual, toNow),
+            Workers = Sum(l => l.Workers),
+            Pph = manHours == 0 ? null : Math.Round(withPph.Sum(l => l.DailyActual ?? 0) / manHours, 2),
+            PphTarget = pphTargets.Count == 0 || pphTargets.Count != withPph.Count || workers == 0
+                ? null : Math.Round(pphTargets.Sum(l => l.PphTarget!.Value * l.Workers!.Value * l.RunHours!.Value) / manHours, 2),   // bình quân theo người × giờ, như PPH thực tế
             CarriedShortfall = Sum(l => l.CarriedShortfall),
             LineMonthCumulative = Sum(l => l.LineMonthCumulative),
             Defects = defects,
@@ -172,6 +193,25 @@ public static class DisplayCalculator
     /// <summary>GIỜ CA của mã ca (CAU_HINH_CA cột TỔNG GIỜ). Không có mã hoặc mã không có trong bảng thì null.</summary>
     public static decimal? ShiftHours(ProductionData data, string? shiftCode) =>
         shiftCode is null ? null : data.Shifts.FirstOrDefault(s => Same(s.Code, shiftCode))?.Hours;
+
+    /// <summary>
+    /// Số giờ đã chạy của một dòng nhập liệu: cộng độ dài các khung giờ (CAU_HINH_CA) có nhập sản lượng.
+    /// Khung giờ ngoài ca (hoặc không rõ ca) tính 1 giờ. Chưa nhập giờ nào thì null.
+    /// </summary>
+    public static decimal? RunHours(ProductionData data, string? shiftCode, IReadOnlyList<decimal?> hours)
+    {
+        var slots = shiftCode is null ? null : data.Shifts.FirstOrDefault(s => Same(s.Code, shiftCode))?.Slots();
+        decimal total = 0;
+        var any = false;
+        for (var i = 0; i < hours.Count; i++)
+        {
+            if (hours[i] is null)
+                continue;
+            any = true;
+            total += slots is not null && i < slots.Count ? (decimal)slots[i].Hours : 1m;
+        }
+        return any ? Math.Round(total, 2) : null;
+    }
 
     /// <summary>Mục tiêu trong ngày của một dòng nhập liệu (NHAP_LIEU cột G).</summary>
     public static decimal? DailyTarget(ProductionData data, DayEntry entry) =>

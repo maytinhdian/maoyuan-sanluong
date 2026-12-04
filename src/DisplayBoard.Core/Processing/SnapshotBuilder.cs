@@ -48,6 +48,11 @@ public sealed class SnapshotBuilder
                     TargetToNow = l.TargetToNow,
                     HourlyProgress = l.HourlyProgress,
                     HourlyStatus = Status(l.HourlyProgress),
+                    Workers = l.Workers,
+                    RunHours = l.RunHours,
+                    Pph = l.Pph,
+                    PphTarget = l.PphTarget,
+                    PphStatus = PphStatusOf(l.Pph, l.PphTarget),
                     PreviousDay = l.PreviousDay,
                     CarriedShortfall = l.CarriedShortfall,
                     MonthTarget = l.MonthTarget,
@@ -93,6 +98,10 @@ public sealed class SnapshotBuilder
             Remaining = total?.Remaining,
             TargetToNow = total?.TargetToNow,
             HourlyProgress = total?.HourlyProgress,
+            Pph = total?.Pph,
+            Workers = total?.Workers,
+            PphTarget = total?.PphTarget,
+            PphStatus = PphStatusOf(total?.Pph, total?.PphTarget),
             CarriedFromDate = products.Select(p => p.PreviousDay).FirstOrDefault(d => d is not null),
             CarriedShortfall = total?.CarriedShortfall ?? 0,
             CarriedProductCount = products.Count(p => p.CarriedShortfall > 0),
@@ -161,6 +170,10 @@ public sealed class SnapshotBuilder
     };
 
     /// <summary>Đổi tỷ lệ lỗi % (Excel đã tính) sang màu: Tốt ≤ 1, Cần chú ý ≤ 3, Cao &gt; 3.</summary>
+    /// <summary>PPH so với PPH mục tiêu, cùng ngưỡng với % đạt.</summary>
+    public static ProgressStatus PphStatusOf(decimal? pph, decimal? target) =>
+        pph is null || target is null or 0 ? ProgressStatus.None : Status(pph.Value / target.Value * 100);
+
     public static ProgressStatus DefectStatusOf(decimal? rate) => rate switch
     {
         null => ProgressStatus.None,

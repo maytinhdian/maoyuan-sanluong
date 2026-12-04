@@ -33,6 +33,7 @@ body.pointer { cursor: default; }
 .b { font-weight: 700; }
 .sb { font-weight: 600; }
 .t2 { color: var(--text2); }
+.c-actual { color: #FFE14D; } /* cột Thực tế (Chi tiết sản lượng): vàng sáng, khác màu cam của "Cần bù" */
 .c-met { color: var(--met); } .c-near { color: var(--near); } .c-behind { color: var(--notmet); } .c-none { color: var(--text); }
 .bg-met { background: var(--met); } .bg-near { background: var(--near); } .bg-behind { background: var(--notmet); } .bg-none { background: var(--none); }
 .r { text-align: right; } .c { text-align: center; }

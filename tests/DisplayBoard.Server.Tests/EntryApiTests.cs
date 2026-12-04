@@ -154,6 +154,25 @@ public sealed class EntryApiTests : IAsyncLifetime
         Assert.Equal("883", entry.ProductCode);
         Assert.Equal("8H", entry.ShiftCode);
         Assert.Equal(50, entry.HourlyTarget);
+        Assert.Null(entry.Workers);
+
+        // Số công nhân (để tính PPH) lưu cùng kế hoạch; gửi lại kế hoạch không kèm số người thì giữ số cũ.
+        job = await PostAsync("/api/nhap/plan", new { line = "Chuyền 5", productCode = "883", shiftCode = "8H", hourlyTarget = 50, workers = 22 });
+        Assert.Equal("Done", (await WaitAsync(job)).GetProperty("status").GetString());
+        Assert.Equal(22, Entry("Chuyền 5")!.Workers);
+        job = await PostAsync("/api/nhap/plan", new { line = "Chuyền 5", productCode = "883", shiftCode = "8H", hourlyTarget = 60 });
+        Assert.Equal("Done", (await WaitAsync(job)).GetProperty("status").GetString());
+        Assert.Equal(22, Entry("Chuyền 5")!.Workers);
+        Assert.Equal(60, Entry("Chuyền 5")!.HourlyTarget);
+
+        // Có PPH mục tiêu thì MT/giờ = PPH × số người, máy chủ tự tính (bỏ qua số trang gửi).
+        job = await PostAsync("/api/nhap/plan", new { line = "Chuyền 5", productCode = "883", shiftCode = "8H", hourlyTarget = 1, workers = 20, pphTarget = 6.2 });
+        Assert.Equal("Done", (await WaitAsync(job)).GetProperty("status").GetString());
+        var withPph = Entry("Chuyền 5")!;
+        Assert.Equal((6.2m, 20m, 124m), (withPph.PphTarget!.Value, withPph.Workers!.Value, withPph.HourlyTarget!.Value));
+        // PPH mà không có số người thì báo lỗi.
+        var bad = await _http.PostAsJsonAsync("/api/nhap/plan", new { line = "Chuyền 5", productCode = "883", shiftCode = "8H", hourlyTarget = 50, pphTarget = 6 });
+        Assert.False(bad.IsSuccessStatusCode && (await bad.Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("id", out _));
     }
 
     [Fact]
@@ -294,12 +313,15 @@ public sealed class EntryApiTests : IAsyncLifetime
         var result = await PostAsync("/api/quanly/entry", new
         {
             line = "Chuyền 1", date = day, productCode = "883", shiftCode = "8H", hourlyTarget = 100, hours,
-            workers = 12, reason = (string?)null, downtimeMinutes = 15, status = (string?)null, note = "sửa sau",
+            workers = 12, reason = (string?)null, downtimeMinutes = 15, status = (string?)null, note = "sửa sau", pphTarget = 7.5,
         });
 
         var row = result.GetProperty("lines").EnumerateArray().First(l => l.GetProperty("name").GetString() == "Chuyền 1");
         Assert.Equal(175, row.GetProperty("entry").GetProperty("actual").GetDecimal());
-        Assert.Equal(800, row.GetProperty("entry").GetProperty("dailyTarget").GetDecimal());
+        // MT/giờ = PPH 7,5 × 12 người = 90 (thay cho 100 gửi lên), MT ngày = 90 × 8 giờ.
+        Assert.Equal(720, row.GetProperty("entry").GetProperty("dailyTarget").GetDecimal());
+        Assert.Equal(7.5m, row.GetProperty("entry").GetProperty("pphTarget").GetDecimal());
+        Assert.Equal(7.5m, row.GetProperty("pphTarget").GetDecimal());
         var data = _database.Store.Load();
         var entry = DisplayCalculator.Entry(data, day, data.FindLine("Chuyền 1")!.Code)!;
         Assert.Equal((12m, 15m, "sửa sau"), (entry.Workers!.Value, entry.DowntimeMinutes!.Value, entry.Note));
