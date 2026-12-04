@@ -30,14 +30,14 @@
             <Border Background="{StaticResource TableHeaderBackground}" CornerRadius="10,10,0,0" Padding="20,0">
                 <Grid Height="72">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="170" /><ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
                         <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                         <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Chuyền · Mã hàng" Style="{StaticResource Head}" HorizontalAlignment="Left" TextAlignment="Left" />
                     <TextBlock Grid.Column="1" Text="Giờ" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="2" Text="Người" Style="{StaticResource Head}" />
-                    <TextBlock Grid.Column="3" Text="PPH TT/MT" Style="{StaticResource Head}" />
+                    <TextBlock Grid.Column="3" Text="PPH MT" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="4" Text="MT/giờ" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="5" Text="MT ngày" Style="{StaticResource Head}" />
                     <TextBlock Grid.Column="6" Text="Thực tế" Style="{StaticResource Head}" />
@@ -55,7 +55,7 @@
                         <Border x:Name="Row" Padding="20,0">
                             <Grid Height="66">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="170" /><ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
                                     <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                                     <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                                 </Grid.ColumnDefinitions>
@@ -66,11 +66,7 @@
                                 </DockPanel>
                                 <TextBlock Grid.Column="1" Text="{Binding ShiftHours}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="2" Text="{Binding Workers}" Style="{StaticResource Num}" />
-                                <TextBlock Grid.Column="3" Style="{StaticResource Num}">
-                                    <Run Text="{Binding Pph, Mode=OneWay}" FontWeight="Bold"
-                                         Foreground="{Binding PphStatus, Converter={StaticResource StatusBrush}, ConverterParameter=text}" /><Run
-                                         Text="{Binding PphTargetText, Mode=OneWay}" FontSize="24" Foreground="{StaticResource TextSecondary}" />
-                                </TextBlock>
+                                <TextBlock Grid.Column="3" Text="{Binding PphTarget}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="4" Text="{Binding HourlyTarget}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="5" Text="{Binding DailyTarget}" Style="{StaticResource Num}" />
                                 <TextBlock Grid.Column="6" Text="{Binding DailyActual}" Style="{StaticResource Num}" FontWeight="Bold" />
@@ -97,17 +93,13 @@
             <Border Background="{StaticResource HeaderBackground}" CornerRadius="0,0,10,10" Padding="20,0">
                 <Grid Height="78">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="170" /><ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="90" /><ColumnDefinition Width="100" /><ColumnDefinition Width="110" /><ColumnDefinition Width="110" />
                         <ColumnDefinition Width="145" /><ColumnDefinition Width="150" /><ColumnDefinition Width="90" /><ColumnDefinition Width="150" />
                         <ColumnDefinition Width="120" /><ColumnDefinition Width="120" /><ColumnDefinition Width="150" /><ColumnDefinition Width="110" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="TỔNG" Style="{StaticResource TableCellText}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="2" Text="{Binding TotalWorkers}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
-                    <TextBlock Grid.Column="3" Style="{StaticResource Num}">
-                        <Run Text="{Binding TotalPph, Mode=OneWay}" FontSize="38" FontWeight="Bold"
-                             Foreground="{Binding TotalPphStatus, Converter={StaticResource StatusBrush}, ConverterParameter=text}" /><Run
-                             Text="{Binding TotalPphTarget, Mode=OneWay}" FontSize="24" Foreground="{StaticResource TextSecondary}" />
-                    </TextBlock>
+                    <TextBlock Grid.Column="3" Text="{Binding TotalPphTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="5" Text="{Binding TotalDailyTarget}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="6" Text="{Binding TotalDailyActual}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />
                     <TextBlock Grid.Column="7" Text="{Binding TotalDailyRate}" Style="{StaticResource Num}" FontSize="38" FontWeight="Bold" />

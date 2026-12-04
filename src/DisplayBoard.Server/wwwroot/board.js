@@ -50,10 +50,6 @@
   // PPH: 1 số lẻ, dấu phẩy thập phân kiểu Việt Nam (3,4).
   function dec1(v) { return isNum(v) ? (Math.round(v * 10) / 10).toFixed(1).replace('.', ',') : '—'; }
   // Ô PPH: số thực tế lớn, PPH mục tiêu nhỏ phía sau ("5,9 /6,2").
-  function pphCell(v, target) {
-    if (!isNum(v)) return isNum(target) ? '<span class="t2" style="font-size:24px;font-weight:400">— /' + dec1(target) + '</span>' : '—';
-    return dec1(v) + (isNum(target) ? '<span class="t2" style="font-size:24px;font-weight:400">&nbsp;/' + dec1(target) + '</span>' : '');
-  }
   function pct(v) { return isNum(v) ? roundAway(v) + '%' : '—'; }
   // Tỷ lệ lỗi nhỏ nên giữ 2 số lẻ: 0,42%.
   function pct2(v) { return isNum(v) ? String(Math.round(v * 100) / 100).replace('.', ',') + '%' : '—'; }
@@ -263,7 +259,7 @@
     paged: true, pageMs: 8000,
     pageCount: function (s) { return Math.max(1, Math.ceil(s.products.length / 10)); },
     render: function (s, page) {
-      var W = [0, 90, 100, 170, 110, 145, 150, 90, 150, 120, 120, 150, 110];
+      var W = [0, 90, 100, 110, 110, 145, 150, 90, 150, 120, 120, 150, 110];
       function cells(values, cls, head) {
         return values.map(function (v, i) {
           if (i === 0) return v;
@@ -271,19 +267,19 @@
         }).join('');
       }
       // Tiêu đề một dòng, chữ ngắn, canh giữa cột: không dòng nào bị gãy làm hai.
-      var head = cells(['<div class="grow">Chuyền · Mã hàng</div>', 'Giờ', 'Người', 'PPH TT/MT', 'MT/giờ', 'MT ngày', 'Thực tế', '%', 'Cần bù', 'MT tháng', 'Lũy kế', 'Thiếu tháng', '% tháng'], null, true);
+      var head = cells(['<div class="grow">Chuyền · Mã hàng</div>', 'Giờ', 'Người', 'PPH MT', 'MT/giờ', 'MT ngày', 'Thực tế', '%', 'Cần bù', 'MT tháng', 'Lũy kế', 'Thiếu tháng', '% tháng'], null, true);
       var rows = s.products.slice(page * 10, page * 10 + 10).map(function (p, i) {
         return '<div class="tr' + ((page * 10 + i + 1) % 2 === 0 ? ' alt' : '') + '" style="height:66px;font-size:32px">' + cells([
           '<div class="grow" style="display:flex;align-items:center;min-width:0"><span style="width:10px;height:36px;border-radius:3px;margin-right:14px;flex:none;background:' +
             color(p.color) + '"></span><span class="sb ell">' + esc(title(p)) + '</span></div>',
-          num(p.shiftHours), num(p.workers), pphCell(p.pph, p.pphTarget), num(p.hourlyTarget), num(p.dailyTarget), num(p.dailyActual), pct(p.dailyRate),
+          num(p.shiftHours), num(p.workers), dec1(p.pphTarget), num(p.hourlyTarget), num(p.dailyTarget), num(p.dailyActual), pct(p.dailyRate),
           p.carriedShortfall > 0 ? num(p.carriedShortfall) : '', num(p.monthTarget), num(p.monthCumulative), num(p.monthRemaining), pct(p.monthRate)
-        ], ['', '', '', 'b c-' + st(p.pphStatus), '', '', 'b', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
+        ], ['', '', '', '', '', '', 'b', 'b c-' + st(p.dailyStatus), 'c-near', '', '', p.monthRemaining > 0 ? 'c-behind' : 'c-met', 'c-' + st(p.monthStatus)]) + '</div>';
       }).join('');
       var m = s.summary;
-      var total = cells(['<div class="grow b">TỔNG</div>', '', num(m.workers), pphCell(m.pph, m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), pct(m.dailyRate),
+      var total = cells(['<div class="grow b">TỔNG</div>', '', num(m.workers), dec1(m.pphTarget), '', num(m.dailyTarget), num(m.dailyActual), pct(m.dailyRate),
         m.carriedShortfall > 0 ? num(m.carriedShortfall) : '', '—', num(m.lineMonthCumulative), '—', '—'],
-        ['', 'b', 'b', 'b c-' + st(m.pphStatus), 'b', 'b', 'b', 'b', 'b c-near', 'b', 'b', 'b', 'b']);
+        ['', 'b', 'b', 'b', 'b', 'b', 'b', 'b', 'b c-near', 'b', 'b', 'b', 'b']);
       var pc = this.pageCount(s);
       return '<div class="tbl" style="margin-top:24px"><div class="th" style="height:72px;font-size:24px;white-space:nowrap">' + head + '</div>' + rows +
         '<div class="tr" style="height:78px;font-size:38px;background:var(--header);border-radius:0 0 10px 10px">' + total + '</div></div>' +
