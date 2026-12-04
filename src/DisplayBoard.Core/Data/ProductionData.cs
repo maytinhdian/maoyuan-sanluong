@@ -111,6 +111,8 @@ public sealed record ProductionData
     public IReadOnlyList<MonthTarget> MonthTargets { get; init; } = [];
     public IReadOnlyList<DayEntry> Entries { get; init; } = [];
     public IReadOnlyList<DefectRow> Defects { get; init; } = [];
+    /// <summary>Video cho cảnh Video trên TV, theo thứ tự phát.</summary>
+    public IReadOnlyList<TvVideo> Videos { get; init; } = [];
 
     /// <summary>Ngày chọn tay để TV hiện (ô J1 của HIEN_THI). Null = ngày mới nhất có dữ liệu.</summary>
     public DateOnly? DisplayDateOverride { get; init; }
@@ -126,4 +128,48 @@ public sealed record ProductionData
     /// <summary>So sánh mã/tên như Excel: không phân biệt hoa thường, bỏ khoảng trắng hai đầu.</summary>
     public static bool Same(string? a, string? b) =>
         a is not null && b is not null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>Bố cục cảnh Video trên TV.</summary>
+public static class TvVideoLayouts
+{
+    /// <summary>A: đầu trang như các cảnh khác, video bên trái, khung nội dung bên phải, banner dưới cùng.</summary>
+    public const string Side = "A";
+
+    /// <summary>B: video phủ gần cả màn, tiêu đề và nội dung đè lên video, banner sát đáy.</summary>
+    public const string Full = "B";
+
+    public static string Normalize(string? layout) =>
+        string.Equals(layout?.Trim(), Full, StringComparison.OrdinalIgnoreCase) ? Full : Side;
+}
+
+/// <summary>
+/// Một video cho cảnh "Video" trên TV (trang quản lý, tab Video TV). Không liên quan video hàng lỗi.
+/// File nằm ở images\video_tv. Screens: null = mọi TV; hoặc danh sách cách nhau bởi dấu phẩy gồm số TV mạng ("1,3")
+/// và "hdmi" cho màn hình cắm thẳng vào máy chủ.
+/// </summary>
+public sealed record TvVideo
+{
+    public long Id { get; init; }
+    public required string Title { get; init; }
+    /// <summary>Nội dung, mỗi dòng một ý.</summary>
+    public string? Content { get; init; }
+    public string? Banner { get; init; }
+    /// <summary>Màu nền banner dạng #RRGGBB.</summary>
+    public string? BannerColor { get; init; }
+    /// <summary>Banner chữ chạy từ phải sang trái.</summary>
+    public bool BannerScroll { get; init; }
+    public string? FileName { get; init; }
+    public long? SizeBytes { get; init; }
+    /// <summary>Độ dài video (giây), trình duyệt đọc lúc tải lên. Null = chưa biết.</summary>
+    public decimal? DurationSeconds { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
+    public bool Enabled { get; init; } = true;
+    public int Order { get; init; }
+    /// <summary>Phát tối đa bao nhiêu giây rồi chuyển cảnh. Null = phát hết video.</summary>
+    public int? MaxSeconds { get; init; }
+    public bool Sound { get; init; }
+    public string? Screens { get; init; }
+    public string Layout { get; init; } = TvVideoLayouts.Side;
 }

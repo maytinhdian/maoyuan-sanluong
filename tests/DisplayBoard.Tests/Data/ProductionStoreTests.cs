@@ -85,6 +85,45 @@ public sealed class ProductionStoreTests : IDisposable
     }
 
     [Fact]
+    public void Videos_are_saved_reordered_deleted_and_old_database_is_upgraded()
+    {
+        using (var store = Open())
+        {
+            store.SaveLines([new LineDef("CH01", "Chuyền 1")], "Quản lý");
+            // Đưa file về dạng bản 4.1: chưa có bảng video_tv, user_version = 2.
+            using var old = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_dir, ProductionStore.DefaultFileName)};Pooling=False");
+            old.Open();
+            using var cmd = old.CreateCommand();
+            cmd.CommandText = "DROP TABLE video_tv; PRAGMA user_version = 2;";
+            cmd.ExecuteNonQuery();
+        }
+
+        using var upgraded = Open();
+        Assert.Equal("Chuyền 1", upgraded.Load().Lines.Single().Name);
+        Assert.Empty(upgraded.Load().Videos);
+        var a = upgraded.SaveVideo(new TvVideo { Title = "PCCC", Content = "Dòng 1\nDòng 2", Banner = "Diễn tập 15:30", BannerColor = "#B91C1C",
+            BannerScroll = true, From = new DateOnly(2026, 12, 1), To = new DateOnly(2026, 12, 7), MaxSeconds = 60, Sound = true, Screens = "1,hdmi", Layout = "B" }, "Quản lý");
+        var b = upgraded.SaveVideo(new TvVideo { Title = "5S" }, "Quản lý");
+        var first = upgraded.Load().Videos[0];
+        Assert.Equal((a, "PCCC", "B", 60, true, "1,hdmi", true), (first.Id, first.Title, first.Layout, first.MaxSeconds!.Value, first.Sound, first.Screens, first.BannerScroll));
+        Assert.Equal((new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 7)), (first.From!.Value, first.To!.Value));
+        Assert.Equal(TvVideoLayouts.Side, upgraded.Load().Videos[1].Layout);
+
+        upgraded.SaveVideo(upgraded.Load().Videos[1] with { FileName = "video_2.mp4", SizeBytes = 1234, DurationSeconds = 75.5m, Enabled = false }, "Quản lý");
+        upgraded.MoveVideo(b, -1, "Quản lý");
+        Assert.Equal([b, a], upgraded.Load().Videos.Select(v => v.Id));
+        var moved = upgraded.Load().Videos[0];
+        Assert.Equal(("video_2.mp4", 1234L, 75.5m, false), (moved.FileName, moved.SizeBytes!.Value, moved.DurationSeconds!.Value, moved.Enabled));
+
+        // Nhập lại dữ liệu từ Excel không đụng tới video.
+        upgraded.ReplaceAll(upgraded.Load(), "Quản lý");
+        Assert.Equal(2, upgraded.Load().Videos.Count);
+        upgraded.DeleteVideo(a, "Quản lý");
+        Assert.Equal([b], upgraded.Load().Videos.Select(v => v.Id));
+        Assert.Contains(upgraded.Audit(), x => x.Action == $"Xoá video #{a}" && x.Before!.Contains("PCCC"));
+    }
+
+    [Fact]
     public void Line_with_data_cannot_be_removed()
     {
         using var store = Open();

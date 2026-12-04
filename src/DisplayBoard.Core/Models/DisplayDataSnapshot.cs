@@ -79,6 +79,39 @@ public sealed record DefectPhoto
     public bool IsVideo => Processing.DefectMedia.IsVideo(ImageFile);
 }
 
+/// <summary>
+/// Một video để chiếu ở cảnh Video (đã bật, có file). VideoPath null = không tìm thấy file.
+/// TV tự lọc theo ngày hiện và theo TV (<see cref="ShowsOn"/>) vì snapshot có thể được tính từ hôm trước.
+/// </summary>
+public sealed record TvVideoItem
+{
+    public long Id { get; init; }
+    public required string Title { get; init; }
+    /// <summary>Các dòng nội dung (mỗi dòng một ý), đã bỏ dòng trống.</summary>
+    public IReadOnlyList<string> Lines { get; init; } = [];
+    public string? Banner { get; init; }
+    public string BannerColor { get; init; } = DefaultBannerColor;
+    public bool BannerScroll { get; init; }
+    public string? FileName { get; init; }
+    public string? VideoPath { get; init; }
+    public double? DurationSeconds { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
+    public int? MaxSeconds { get; init; }
+    public bool Sound { get; init; }
+    /// <summary>Rỗng = mọi TV. Ngược lại: số TV mạng ("1", "2"...) và "hdmi" cho màn hình cắm vào máy chủ.</summary>
+    public IReadOnlyList<string> Screens { get; init; } = [];
+    public string Layout { get; init; } = "A";
+
+    public const string DefaultBannerColor = "#B91C1C";
+    public const string ServerScreen = "hdmi";
+
+    public bool ShowsOn(DateOnly today, string screen) =>
+        VideoPath is not null
+        && (From is null || today >= From) && (To is null || today <= To)
+        && (Screens.Count == 0 || Screens.Contains(screen, StringComparer.OrdinalIgnoreCase));
+}
+
 public sealed record Notice(
     string Title,
     string Content,
@@ -141,6 +174,9 @@ public sealed record DisplayDataSnapshot(
 
     /// <summary>Ảnh hàng lỗi của ngày đang hiển thị, mới nhất trước (V20).</summary>
     public IReadOnlyList<DefectPhoto> DefectPhotos { get; init; } = [];
+
+    /// <summary>Video của cảnh Video, theo thứ tự phát (chưa lọc theo ngày và TV).</summary>
+    public IReadOnlyList<TvVideoItem> TvVideos { get; init; } = [];
 
     public bool HasDefectData => DefectPhotos.Count > 0 || Products.Any(p => p.Defects is not null);
 

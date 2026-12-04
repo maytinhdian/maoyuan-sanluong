@@ -4,6 +4,7 @@ using System.Text.Json;
 using DisplayBoard.Core.Data;
 using DisplayBoard.Core.Entry;
 using DisplayBoard.Core.Models;
+using DisplayBoard.Core.Processing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -13,14 +14,19 @@ namespace DisplayBoard.Server;
 /// Trang quản lý /quan-ly (bản 4.x): kế hoạch và số liệu mọi ngày, mục tiêu tháng, danh mục, nhật ký sửa, xuất Excel,
 /// nhập dữ liệu từ file Excel cũ. Đăng nhập bằng mã PIN như /nhap; chỉ người được đánh dấu "Quản lý" mới vào được.
 /// </summary>
-internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeProvider time)
+internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeProvider time, Func<DisplayConfiguration> config)
 {
     private static readonly TimeSpan PreviewLifetime = TimeSpan.FromMinutes(30);
     /// <summary>Sửa phiếu lỗi và danh sách ảnh của nó tuần tự: đọc lại phiếu mới nhất rồi mới ghi, không ghi đè thay đổi của người khác.</summary>
     private static readonly object DefectLock = new();
     private readonly ConcurrentDictionary<string, (ImportPreview Preview, DateTimeOffset At)> _imports = new(StringComparer.Ordinal);
 
+    /// <summary>Sửa danh sách video và file của nó tuần tự.</summary>
+    private static readonly object VideoLock = new();
+
     private ProductionStore Store => maintenance.Database.Store;
+
+    private TvVideoFiles VideoFiles => new(() => config().ResolveImagesFolder());
 
     public sealed record EntryRequest(string? Line, DateOnly Date, string? ProductCode, string? ShiftCode, decimal? HourlyTarget,
         List<decimal?>? Hours, decimal? Workers, string? Reason, decimal? DowntimeMinutes, string? Status, string? Note, decimal? PphTarget = null);
@@ -29,6 +35,8 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
     public sealed record TargetItem(string? ProductCode, decimal Target, string? Note);
     public sealed record ShiftItem(string? Code, string? Name, List<string?>? Periods, bool Active);
     public sealed record DisplayDateRequest(DateOnly? Date);
+    public sealed record VideoRequest(long Id, string? Title, string? Content, string? Banner, string? BannerColor, bool BannerScroll,
+        DateOnly? From, DateOnly? To, bool Enabled, int? MaxSeconds, bool Sound, List<string>? Screens, string? Layout);
 
     public void Map(WebApplication app)
     {
@@ -171,6 +179,92 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
             }
             return Day(Store.Load(), defect.Date);
         }));
+
+        // ---------- Quản lý video (cảnh Video trên TV) ----------
+
+        app.MapGet("/api/quanly/videos", (HttpContext http, CancellationToken _) => Run(http, _ => Videos(Store.Load())));
+
+        app.MapPost("/api/quanly/video", (HttpContext http, VideoRequest request) => Run(http, user =>
+        {
+            lock (VideoLock)
+            {
+                var title = string.IsNullOrWhiteSpace(request.Title) ? throw new EntryException("Chưa nhập tiêu đề.") : request.Title.Trim();
+                if (request.From is { } f && request.To is { } t && t < f)
+                    throw new EntryException("Ngày kết thúc phải sau ngày bắt đầu.");
+                if (request.MaxSeconds is < 0)
+                    throw new EntryException("Số giây không được âm.");
+                if (request.BannerColor is { Length: > 0 } color && !TvVideoFiles.IsColor(color))
+                    throw new EntryException($"Màu banner \"{color}\" không đúng (dạng #B91C1C).");
+                var old = request.Id == 0 ? null
+                    : Store.Load().Videos.FirstOrDefault(v => v.Id == request.Id) ?? throw new EntryException("Video không còn.");
+                var screens = (request.Screens ?? []).Select(x => x?.Trim().ToLowerInvariant()).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+                var id = Store.SaveVideo(new TvVideo
+                {
+                    Id = request.Id, Title = title, Content = request.Content, Banner = request.Banner, BannerColor = request.BannerColor,
+                    BannerScroll = request.BannerScroll, From = request.From, To = request.To, Enabled = request.Enabled,
+                    MaxSeconds = request.MaxSeconds is > 0 ? request.MaxSeconds : null, Sound = request.Sound,
+                    Screens = screens.Count == 0 ? null : string.Join(",", screens), Layout = TvVideoLayouts.Normalize(request.Layout),
+                    FileName = old?.FileName, SizeBytes = old?.SizeBytes, DurationSeconds = old?.DurationSeconds,
+                }, user.Name);
+                return Videos(Store.Load(), id);
+            }
+        }));
+
+        // Tải file video lên: thân yêu cầu là nguyên file (không multipart) để tệp lớn đi thẳng xuống đĩa và trang hiện được tiến độ.
+        // Độ dài (giây) do trình duyệt đọc trước khi gửi.
+        app.MapPost("/api/quanly/video/{id:long}/file", (HttpContext http, long id, decimal? duration) => Run(http, async user =>
+        {
+            if (Store.Load().Videos.All(v => v.Id != id))
+                throw new EntryException("Video không còn.");
+            if (http.Request.ContentLength is > TvVideoFiles.MaxBytes)
+                throw new EntryException($"Video lớn quá {TvVideoFiles.MaxBytes / 1024 / 1024} MB.");
+            if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+                limit.MaxRequestBodySize = TvVideoFiles.MaxBytes + 1024 * 1024;
+            var files = VideoFiles;
+            var name = await files.SaveAsync(id, http.Request.Body, time.GetLocalNow().DateTime, http.RequestAborted).ConfigureAwait(false);
+            lock (VideoLock)
+            {
+                var video = Store.Load().Videos.FirstOrDefault(v => v.Id == id);
+                if (video is null)
+                {
+                    files.Delete(name);
+                    throw new EntryException("Video không còn.");
+                }
+                var size = files.PathOf(name) is { } path ? new FileInfo(path).Length : (long?)null;
+                Store.SaveVideo(video with { FileName = name, SizeBytes = size, DurationSeconds = duration is > 0 ? Math.Round(duration.Value, 1) : null }, user.Name);
+                if (video.FileName != name)
+                    files.Delete(video.FileName);
+                return Videos(Store.Load(), id);
+            }
+        }));
+
+        app.MapPost("/api/quanly/video/{id:long}/move", (HttpContext http, long id, int delta) => Run(http, user =>
+        {
+            lock (VideoLock)
+                Store.MoveVideo(id, delta, user.Name);
+            return Videos(Store.Load(), id);
+        }));
+
+        app.MapDelete("/api/quanly/video/{id:long}", (HttpContext http, long id) => Run(http, user =>
+        {
+            lock (VideoLock)
+            {
+                var video = Store.Load().Videos.FirstOrDefault(v => v.Id == id) ?? throw new EntryException("Video không còn.");
+                Store.DeleteVideo(id, user.Name);
+                VideoFiles.Delete(video.FileName);
+            }
+            return Videos(Store.Load());
+        }));
+
+        // Xem trước video trong trang quản lý (thẻ <video> tải từng đoạn nên nhận mã phiên ở ?token=).
+        app.MapGet("/api/quanly/video-file", (HttpContext http, string? file) =>
+        {
+            if (Deny(http, out _, allowQueryToken: true) is { } denied)
+                return denied;
+            var path = VideoFiles.PathOf(file);
+            return path is null ? Error("Không tìm thấy video.", StatusCodes.Status404NotFound)
+                : Results.File(path, ContentTypes.ForFile(path), enableRangeProcessing: true);
+        });
 
         app.MapGet("/api/quanly/targets", (HttpContext http, DateOnly month) => Run(http, _ => Targets(Store.Load(), FirstDay(month))));
 
@@ -360,6 +454,31 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
             {
                 d.Id, d.Date, Time = d.Time?.ToString("HH:mm", CultureInfo.InvariantCulture), Line = data.LineName(d.LineCode),
                 d.DefectType, d.Quantity, d.ImageFiles, d.Note,
+            }),
+        };
+    }
+
+    /// <summary>Danh sách video và các TV để chọn "Chiếu trên". Selected = video vừa lưu (trang mở sẵn để sửa tiếp).</summary>
+    private object Videos(ProductionData data, long? selected = null)
+    {
+        var files = VideoFiles;
+        return new
+        {
+            Selected = selected,
+            MaxMb = TvVideoFiles.MaxBytes / 1024 / 1024,
+            Screens = config().ResolveNetworkScreens().Select(s => new
+            {
+                Id = s.Number.ToString(CultureInfo.InvariantCulture),
+                Name = string.IsNullOrWhiteSpace(s.Name) ? $"TV{s.Number}" : s.Name.Trim(),
+                // TV đã có cảnh Video trong vòng xoay chưa: chưa có thì trang nhắc thêm ở app trên máy chủ.
+                HasScene = s.Playlist.Any(p => p.ViewId == Core.Display.ViewIds.Video),
+            }).Append(new { Id = TvVideoItem.ServerScreen, Name = "Màn hình HDMI", HasScene = true }),
+            Videos = data.Videos.Select(v => new
+            {
+                v.Id, v.Title, v.Content, v.Banner, BannerColor = v.BannerColor ?? TvVideoItem.DefaultBannerColor, v.BannerScroll,
+                v.FileName, v.SizeBytes, v.DurationSeconds, v.From, v.To, v.Enabled, v.MaxSeconds, v.Sound,
+                Screens = TvVideoFiles.ParseScreens(v.Screens), v.Layout,
+                FileMissing = v.FileName is not null && files.PathOf(v.FileName) is null,
             }),
         };
     }

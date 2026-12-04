@@ -140,6 +140,7 @@
     if (tab === 'catalog') renderCatalog();
     if (tab === 'calendar') renderCalendar();
     if (tab === 'audit') loadAudit();
+    if (tab === 'videos') loadVideos();
   }
 
   // ---------- Bảng sửa được dùng chung ----------
@@ -690,7 +691,8 @@
     if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || String(ev.key).toLowerCase() !== 's') return;
     ev.preventDefault();
     const tr = document.activeElement && document.activeElement.closest ? document.activeElement.closest('tr') : null;
-    const save = tr && tr.querySelector('.save');
+    const editor = document.activeElement && document.activeElement.closest ? document.activeElement.closest('#videoEditor') : null;
+    const save = editor ? editor.querySelector('.save') : tr && tr.querySelector('.save');
     if (save && !save.disabled) save.click();
     else toast('Bấm vào một ô của dòng cần lưu rồi nhấn Ctrl+S.', true);
   });
@@ -712,6 +714,247 @@
   $('exportDay').onclick = (ev) => download(ev.target, 'date=' + $('exportDate').value);
   $('exportMonthBtn').onclick = (ev) => download(ev.target, 'month=' + $('exportMonth').value + '-01');
   $('importRead').onclick = (ev) => importRead(ev.target);
+
+  // ---------- Quản lý video (cảnh Video trên TV) ----------
+  const COLORS = ['#B91C1C', '#C2410C', '#CA8A04', '#15803D', '#1D4ED8', '#7C3AED', '#0F2447'];
+  const video = { data: null, edit: null, file: null, duration: null };
+  const videoUrl = (file) => '/api/quanly/video-file?file=' + encodeURIComponent(file) + '&token=' + encodeURIComponent(state.token || '');
+  const mmss = (sec) => sec == null ? '' : Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0');
+  const mb = (bytes) => bytes == null ? '' : (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', ',') + ' MB';
+  const dm = (s) => s ? vn(s).slice(0, 5) : '';
+
+  async function loadVideos(selected) {
+    video.data = await api('/api/quanly/videos').catch((e) => { toast(e.message, true); return null; });
+    if (!video.data) return;
+    if (selected !== undefined) openVideo(selected);
+    else if (video.edit && video.edit.id) openVideo(video.edit.id);
+    renderVideos();
+  }
+
+  function screenNames(ids) {
+    if (!ids || ids.length === 0) return 'Tất cả TV';
+    return ids.map((id) => { const s = video.data.screens.find((x) => x.id === id); return s ? s.name : 'TV' + id; }).join(', ');
+  }
+
+  function renderVideos() {
+    const d = video.data, t = $('videoTable');
+    const missing = d.screens.filter((s) => !s.hasScene).map((s) => s.name);
+    $('videoSceneNote').classList.toggle('hidden', missing.length === 0 || d.videos.length === 0);
+    $('videoSceneNote').textContent = 'Chưa có cảnh "Video" trong vòng xoay của: ' + missing.join(', ') +
+      '. Thêm ở app trên máy chủ (Cài đặt TV → danh sách cảnh) thì video mới lên các TV này.';
+    if (d.videos.length === 0) {
+      t.innerHTML = '<tr><td class="t2">Chưa có video nào. Bấm "+ Thêm video" để tải video lên.</td></tr>';
+      return;
+    }
+    t.innerHTML = '<thead><tr><th>#</th><th>Video</th><th>Tiêu đề</th><th>Bố cục</th><th>Banner</th><th>Ngày hiện</th><th>Phát</th><th>TV</th><th>Bật</th><th></th></tr></thead><tbody>' +
+      d.videos.map((v, i) => {
+        const days = !v.from && !v.to ? 'Luôn hiện' : v.from === v.to ? dm(v.from) : (dm(v.from) || '…') + ' – ' + (dm(v.to) || '…');
+        const file = v.fileName
+          ? '<div class="t2 small">' + esc(v.fileName) + (v.durationSeconds ? ' · ' + mmss(v.durationSeconds) : '') + (v.sizeBytes ? ' · ' + mb(v.sizeBytes) : '') +
+            (v.fileMissing ? ' · <span class="bad">mất file</span>' : '') + '</div>'
+          : '<div class="small" style="color:var(--near)">Chưa có file video</div>';
+        return '<tr data-id="' + v.id + '" class="' + (v.enabled ? '' : 'off') + (video.edit && video.edit.id === v.id ? ' sel' : '') + '">' +
+          '<td class="t2 c1" data-label="#">' + (i + 1) + '</td>' +
+          '<td class="c1" data-label="Video">' + thumb(v) + '</td>' +
+          '<td class="head"><b>' + esc(v.title) + '</b>' + file + '</td>' +
+          '<td class="c1" data-label="Bố cục">' + (v.layout === 'B' ? 'B · toàn màn' : 'A · có khung') + '</td>' +
+          '<td class="c2 wrap" data-label="Banner">' + (v.banner ? '<span class="swatch" style="background:' + esc(v.bannerColor) + '"></span>' + esc(v.banner) : '<span class="t2">—</span>') + '</td>' +
+          '<td class="c1" data-label="Ngày hiện">' + days + '</td>' +
+          '<td class="c1" data-label="Phát">' + (v.maxSeconds ? 'Tối đa ' + v.maxSeconds + ' giây' : 'Hết video') + (v.sound ? ' · có tiếng' : '') + '</td>' +
+          '<td class="c2" data-label="TV">' + esc(screenNames(v.screens)) + '</td>' +
+          '<td class="c1" data-label="Bật"><button class="tg' + (v.enabled ? ' on' : '') + '" data-act="toggle" title="Bật/tắt video trên TV"><i></i></button></td>' +
+          '<td class="act"><button class="btn" data-act="up" title="Phát trước"' + (i === 0 ? ' disabled' : '') + '>↑</button> ' +
+          '<button class="btn" data-act="down" title="Phát sau"' + (i === d.videos.length - 1 ? ' disabled' : '') + '>↓</button> ' +
+          '<button class="btn" data-act="edit">Sửa</button></td></tr>';
+      }).join('') + '</tbody>';
+  }
+
+  function thumb(v, cls) {
+    return v && v.fileName && !v.fileMissing
+      ? '<span class="vthumb ' + (cls || '') + '"><video src="' + esc(videoUrl(v.fileName)) + '#t=1" preload="metadata" muted playsinline></video></span>'
+      : '<span class="vthumb none ' + (cls || '') + '"></span>';
+  }
+
+  $('videoTable').onclick = (ev) => {
+    const b = ev.target.closest('button[data-act]'), tr = ev.target.closest('tr[data-id]');
+    if (!b || !tr) return;
+    const id = Number(tr.dataset.id), v = video.data.videos.find((x) => x.id === id);
+    if (b.dataset.act === 'edit') { openVideo(id); renderVideos(); return; }
+    if (b.dataset.act === 'up' || b.dataset.act === 'down')
+      return busy(b, async () => {
+        video.data = await api('/api/quanly/video/' + id + '/move?delta=' + (b.dataset.act === 'up' ? -1 : 1), { method: 'POST' });
+        renderVideos();
+      });
+    if (b.dataset.act === 'toggle')
+      return busy(b, async () => {
+        video.data = await api('/api/quanly/video', { method: 'POST', json: Object.assign(requestOf(v), { enabled: !v.enabled }) });
+        if (video.edit && video.edit.id === id) video.edit.enabled = !v.enabled;
+        renderVideos();
+        renderVideoEditor();
+        toast(v.enabled ? 'Đã tắt video trên TV' : 'Đã bật video trên TV');
+      });
+  };
+
+  function requestOf(v) {
+    return {
+      id: v.id || 0, title: v.title, content: v.content, banner: v.banner, bannerColor: v.bannerColor, bannerScroll: !!v.bannerScroll,
+      from: v.from || null, to: v.to || null, enabled: v.enabled !== false, maxSeconds: v.maxSeconds || null, sound: !!v.sound,
+      screens: v.screens || [], layout: v.layout || 'A'
+    };
+  }
+
+  function openVideo(id) {
+    const v = id ? video.data.videos.find((x) => x.id === id) : null;
+    if (id && !v) { video.edit = null; renderVideoEditor(); return; }
+    video.edit = v ? JSON.parse(JSON.stringify(v))
+      : { id: 0, title: '', content: '', banner: '', bannerColor: COLORS[0], bannerScroll: false, from: null, to: null, enabled: true, maxSeconds: null, sound: false, screens: [], layout: 'A' };
+    video.file = null;
+    video.duration = null;
+    renderVideoEditor();
+  }
+
+  $('addVideo').onclick = () => { openVideo(0); renderVideos(); $('videoEditor').scrollIntoView({ behavior: 'smooth' }); $('vTitle').focus(); };
+
+  function renderVideoEditor() {
+    const box = $('videoEditor'), v = video.edit;
+    box.classList.toggle('hidden', !v);
+    if (!v) { box.innerHTML = ''; return; }
+    const f = video.file;
+    const fileInfo = f
+      ? '<b>' + esc(f.name) + '</b><div class="t2 small">' + (video.duration ? mmss(video.duration) + ' · ' : '') + mb(f.size) + ' · sẽ tải lên khi bấm Lưu</div>'
+      : v.fileName
+        ? '<b>' + esc(v.fileName) + '</b><div class="t2 small">' + [mmss(v.durationSeconds), mb(v.sizeBytes)].filter(Boolean).join(' · ') + (v.fileMissing ? ' · <span class="bad">không tìm thấy file trên máy chủ</span>' : '') + '</div>'
+        : '<b>Chưa có file</b><div class="t2 small">Kéo thả video vào đây hoặc bấm "Chọn file…"</div>';
+    box.innerHTML = '<h3>' + (v.id ? 'Sửa video #' + v.id : 'Thêm video') + '</h3><div class="ved">' +
+      '<div class="f" style="grid-column:1/span 2"><label>File video (MP4, WebM, MOV; tối đa ' + video.data.maxMb + ' MB)</label>' +
+      '<div class="drop" id="vDrop">' + (f ? '<span class="vthumb"><video id="vLocal" muted playsinline preload="metadata"></video></span>' : thumb(v)) +
+      '<div style="min-width:0">' + fileInfo + '</div><span class="grow"></span>' +
+      '<input type="file" id="vFile" accept="video/*" class="hidden"><button class="btn" id="vPick">' + (v.fileName || f ? 'Đổi file…' : 'Chọn file…') + '</button></div>' +
+      '<div class="upbar hidden" id="vUp"><i></i></div></div>' +
+      '<div class="f"><label for="vTitle">Tiêu đề (hiện trên đầu màn TV)</label><input id="vTitle" maxlength="120" value="' + esc(v.title) + '"></div>' +
+      '<div class="f"><label>Ngày hiện</label><div class="row"><input type="date" id="vFrom" value="' + (v.from || '') + '" style="width:auto;flex:1"> đến <input type="date" id="vTo" value="' + (v.to || '') + '" style="width:auto;flex:1"></div><span class="t2 small">Để trống = luôn hiện</span></div>' +
+      '<div class="f"><label for="vContent">Nội dung (mỗi dòng 1 ý)</label><textarea id="vContent" rows="4" maxlength="1000">' + esc(v.content || '') + '</textarea></div>' +
+      '<div class="f"><label for="vBanner">Banner (dải chữ dưới cùng, để trống = không có)</label><input id="vBanner" maxlength="200" value="' + esc(v.banner || '') + '">' +
+      '<div class="row" style="margin-top:6px"><span class="t2 small">Màu</span><span class="colors" id="vColors">' +
+      COLORS.map((c) => '<button type="button" data-c="' + c + '" class="' + (c.toLowerCase() === String(v.bannerColor).toLowerCase() ? 'on' : '') + '" style="background:' + c + '"></button>').join('') +
+      '</span><label class="chk"><input type="checkbox" id="vScroll"' + (v.bannerScroll ? ' checked' : '') + '> Chữ chạy</label></div></div>' +
+      '<div class="f"><label>Bố cục trên TV</label><div class="layouts" id="vLayouts">' +
+      '<label class="' + (v.layout !== 'B' ? 'on' : '') + '"><input type="radio" name="vLayout" value="A"' + (v.layout !== 'B' ? ' checked' : '') + '> A · Video + khung nội dung</label>' +
+      '<label class="' + (v.layout === 'B' ? 'on' : '') + '"><input type="radio" name="vLayout" value="B"' + (v.layout === 'B' ? ' checked' : '') + '> B · Video toàn màn</label></div></div>' +
+      '<div class="f"><label>Chiếu trên</label><div class="chips" id="vScreens"><button type="button" data-s="" class="' + (v.screens.length === 0 ? 'on' : '') + '">Tất cả TV</button>' +
+      video.data.screens.map((s) => '<button type="button" data-s="' + esc(s.id) + '" class="' + (v.screens.indexOf(s.id) >= 0 ? 'on' : '') + '">' + esc(s.name) + '</button>').join('') + '</div></div>' +
+      '<div class="f"><label>Phát trên TV</label><div class="row"><select id="vMode" style="width:auto;flex:1"><option value="">Hết video rồi chuyển cảnh</option><option value="max"' + (v.maxSeconds ? ' selected' : '') + '>Tối đa … giây</option></select>' +
+      '<input id="vMax" type="number" min="5" step="5" style="width:90px' + (v.maxSeconds ? '' : ';display:none') + '" value="' + (v.maxSeconds || 60) + '"></div>' +
+      '<div class="row" style="margin-top:6px"><label class="chk"><input type="checkbox" id="vSound"' + (v.sound ? ' checked' : '') + '> Bật tiếng (chỉ TV có loa)</label>' +
+      '<label class="chk"><input type="checkbox" id="vEnabled"' + (v.enabled ? ' checked' : '') + '> Bật trên TV</label></div></div>' +
+      '<div class="f pv"><label>Xem trước trên TV</label><div class="pvbox" id="vPreview"></div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn primary save" id="vSave">Lưu</button><button class="btn" id="vClose">Đóng</button><span class="grow"></span>' +
+      (v.id ? '<button class="btn danger" id="vDelete">Xoá video</button>' : '') + '</div></div></div>';
+
+    if (f) { const el = $('vLocal'); el.src = URL.createObjectURL(f) + '#t=1'; }
+    const read = () => {
+      v.title = $('vTitle').value; v.content = $('vContent').value; v.banner = $('vBanner').value; v.bannerScroll = $('vScroll').checked;
+      v.from = $('vFrom').value || null; v.to = $('vTo').value || null; v.sound = $('vSound').checked; v.enabled = $('vEnabled').checked;
+      v.maxSeconds = $('vMode').value === 'max' ? Math.max(5, Math.round(num($('vMax').value) || 0)) : null;
+      renderPreview();
+    };
+    box.querySelectorAll('input,textarea,select').forEach((el) => { el.oninput = read; el.onchange = read; });
+    $('vMode').onchange = () => { $('vMax').style.display = $('vMode').value === 'max' ? '' : 'none'; read(); };
+    $('vColors').onclick = (ev) => {
+      const b = ev.target.closest('button[data-c]'); if (!b) return;
+      v.bannerColor = b.dataset.c;
+      $('vColors').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      renderPreview();
+    };
+    $('vLayouts').onchange = () => {
+      v.layout = box.querySelector('input[name=vLayout]:checked').value;
+      $('vLayouts').querySelectorAll('label').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+      renderPreview();
+    };
+    $('vScreens').onclick = (ev) => {
+      const b = ev.target.closest('button[data-s]'); if (!b) return;
+      const id = b.dataset.s;
+      if (!id) v.screens = [];
+      else if (v.screens.indexOf(id) >= 0) v.screens = v.screens.filter((x) => x !== id);
+      else v.screens = v.screens.concat([id]);
+      $('vScreens').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x.dataset.s ? v.screens.indexOf(x.dataset.s) >= 0 : v.screens.length === 0));
+    };
+    $('vPick').onclick = () => $('vFile').click();
+    $('vFile').onchange = () => { if ($('vFile').files[0]) pickVideoFile($('vFile').files[0]); };
+    const drop = $('vDrop');
+    drop.ondragover = (ev) => { ev.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = (ev) => { ev.preventDefault(); drop.classList.remove('over'); if (ev.dataTransfer.files[0]) pickVideoFile(ev.dataTransfer.files[0]); };
+    $('vSave').onclick = (ev) => saveVideo(ev.target);
+    $('vClose').onclick = () => { video.edit = null; video.file = null; renderVideoEditor(); renderVideos(); };
+    if ($('vDelete')) $('vDelete').onclick = (ev) => deleteVideo(ev.target);
+    renderPreview();
+  }
+
+  // Đọc độ dài video ngay trên máy (trước khi tải lên) để TV biết phát bao lâu.
+  function pickVideoFile(file) {
+    if (!/^video\//.test(file.type) && !/\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(file.name)) { toast('Tệp ' + file.name + ' không phải video.', true); return; }
+    if (file.size > video.data.maxMb * 1048576) { toast('Video lớn quá ' + video.data.maxMb + ' MB.', true); return; }
+    video.file = file;
+    video.duration = null;
+    const probe = document.createElement('video');
+    probe.preload = 'metadata';
+    probe.onloadedmetadata = () => { video.duration = isFinite(probe.duration) ? probe.duration : null; URL.revokeObjectURL(probe.src); renderVideoEditor(); };
+    probe.onerror = () => URL.revokeObjectURL(probe.src);
+    probe.src = URL.createObjectURL(file);
+    if (video.edit && !video.edit.title.trim()) video.edit.title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').toUpperCase();
+    renderVideoEditor();
+  }
+
+  function renderPreview() {
+    const v = video.edit, el = $('vPreview');
+    if (!el) return;
+    const lines = String(v.content || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const src = video.file ? $('vLocal') && $('vLocal').src : v.fileName && !v.fileMissing ? videoUrl(v.fileName) + '#t=1' : '';
+    const vid = src ? '<video src="' + esc(src) + '" muted playsinline preload="metadata"></video>' : '';
+    const ban = v.banner ? '<div class="pban" style="background:' + esc(v.bannerColor) + '">📣 ' + esc(v.banner) + '</div>' : '';
+    el.className = 'pvbox' + (v.layout === 'B' ? ' b' : '');
+    el.innerHTML = v.layout === 'B'
+      ? '<div class="pvid" style="inset:0;border-radius:0">' + vid + '</div><div class="ph" style="background:linear-gradient(rgba(10,24,48,.9),rgba(10,24,48,0))">' + esc(String(v.title || '').toUpperCase()) + '</div>' +
+        (lines.length ? '<div class="pover">' + lines.map(esc).join(' · ') + '</div>' : '') + ban
+      : '<div class="ph">' + esc(String(v.title || '').toUpperCase()) + '</div>' +
+        '<div class="pvid" style="left:8px;top:30px;width:' + (lines.length ? 256 : 364) + 'px;bottom:' + (v.banner ? 36 : 8) + 'px">' + vid + '</div>' +
+        (lines.length ? '<div class="pside" style="left:270px;top:30px;right:8px;bottom:' + (v.banner ? 36 : 8) + 'px"><b>NỘI DUNG</b><br>' + lines.map((x) => '• ' + esc(x)).join('<br>') + '</div>' : '') + ban;
+  }
+
+  async function saveVideo(button) {
+    const v = video.edit;
+    if (!String(v.title || '').trim()) { toast('Chưa nhập tiêu đề.', true); $('vTitle').focus(); return; }
+    if (!v.id && !video.file) { toast('Chưa chọn file video.', true); return; }
+    await busy(button, async () => {
+      let r = await api('/api/quanly/video', { method: 'POST', json: requestOf(v) });
+      v.id = r.selected;
+      if (video.file) {
+        const bar = $('vUp');
+        bar.classList.remove('hidden');
+        r = await api('/api/quanly/video/' + v.id + '/file' + (video.duration ? '?duration=' + video.duration.toFixed(1) : ''), {
+          method: 'POST', body: video.file, onProgress: (p) => { bar.firstChild.style.width = (p * 100).toFixed(1) + '%'; }
+        });
+        video.file = null;
+      }
+      video.data = r;
+      openVideo(v.id);
+      renderVideos();
+      toast('Đã lưu video');
+    });
+  }
+
+  async function deleteVideo(button) {
+    const v = video.edit;
+    if (!confirm('Xoá video "' + v.title + '"? File video trên máy chủ cũng bị xoá.')) return;
+    await busy(button, async () => {
+      video.data = await api('/api/quanly/video/' + v.id, { method: 'DELETE' });
+      video.edit = null;
+      renderVideoEditor();
+      renderVideos();
+      toast('Đã xoá video');
+    });
+  }
 
   if (state.token) start().catch(() => showLogin()); else showLogin();
 })();

@@ -56,7 +56,7 @@ public sealed class BoardServer : IBoardServer
         _logger = logger;
         _config = configuration.Current;
         _entry = entry is null ? null : new EntryApi(entry, () => _config, time);
-        _admin = _entry is null || maintenance is null ? null : new AdminApi(_entry, maintenance, time);
+        _admin = _entry is null || maintenance is null ? null : new AdminApi(_entry, maintenance, time, () => _config);
         _snapshots.SnapshotChanged += (_, _) => _ = BroadcastAsync();
     }
 
@@ -197,7 +197,7 @@ public sealed class BoardServer : IBoardServer
             if (!_images.TryGetValue(token, out var path) || !File.Exists(path))
                 return Results.NotFound();
             http.Response.Headers.CacheControl = "public, max-age=86400";
-            // Range: video hàng lỗi được trình duyệt tải từng đoạn.
+            // Range: video (hàng lỗi, cảnh Video) được trình duyệt tải từng đoạn.
             return Results.File(path, ContentTypes.ForFile(path), enableRangeProcessing: true);
         });
 
@@ -313,7 +313,8 @@ public sealed class BoardServer : IBoardServer
     {
         Products = snapshot.Products.Select(p => p with { ImagePath = ImageUrl(p.ImagePath) }).ToList(),
         Notices = snapshot.Notices.Select(n => n with { BackgroundImagePath = ImageUrl(n.BackgroundImagePath) }).ToList(),
-        DefectPhotos = snapshot.DefectPhotos.Select(d => d with { ImagePath = ImageUrl(d.ImagePath) }).ToList()
+        DefectPhotos = snapshot.DefectPhotos.Select(d => d with { ImagePath = ImageUrl(d.ImagePath) }).ToList(),
+        TvVideos = snapshot.TvVideos.Select(v => v with { VideoPath = ImageUrl(v.VideoPath) }).ToList()
     };
 
     /// <summary>Chỉ ảnh có trong dữ liệu mới được phát, qua mã băm của đường dẫn (không lộ đường dẫn trên máy).</summary>

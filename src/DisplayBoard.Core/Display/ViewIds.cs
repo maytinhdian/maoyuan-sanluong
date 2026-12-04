@@ -17,4 +17,6 @@ public static class ViewIds
     public const string Defects4 = "defects-4";
     /// <summary>Hàng lỗi, 2 ảnh rất lớn/trang.</summary>
     public const string Defects2 = "defects-2";
+    /// <summary>Video do quản lý tải lên (tab Quản lý video), mỗi lượt phát một video.</summary>
+    public const string Video = "video";
 }
