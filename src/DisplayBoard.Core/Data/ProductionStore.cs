@@ -17,8 +17,17 @@ public sealed record DayDetails(decimal? Workers, string? Reason, decimal? Downt
 public sealed class ProductionStore : IDisposable
 {
     public const string DefaultFileName = "sanluong.db";
-    /// <summary>1: bản đầu 4.0. 2: thêm nhap_lieu.pph_muc_tieu (PPH mục tiêu theo chuyền theo ngày).</summary>
-    private const int SchemaVersion = 2;
+    /// <summary>1: bản đầu 4.0. 2: thêm nhap_lieu.pph_muc_tieu (PPH mục tiêu theo chuyền theo ngày). 3: thêm bảng video_tv (cảnh Video trên TV).</summary>
+    private const int SchemaVersion = 3;
+
+    private const string VideoTable = """
+        CREATE TABLE IF NOT EXISTS video_tv(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, tieu_de TEXT NOT NULL, noi_dung TEXT, banner TEXT, mau_banner TEXT,
+            chu_chay INTEGER NOT NULL DEFAULT 0, ten_file TEXT, dung_luong INTEGER, thoi_luong REAL, tu_ngay TEXT, den_ngay TEXT,
+            bat INTEGER NOT NULL DEFAULT 1, thu_tu INTEGER NOT NULL DEFAULT 0, toi_da_giay INTEGER, tieng INTEGER NOT NULL DEFAULT 0,
+            man_hinh TEXT, bo_cuc TEXT NOT NULL DEFAULT 'A');
+        """;
+    private const string VideoColumns = "id, tieu_de, noi_dung, banner, mau_banner, chu_chay, ten_file, dung_luong, thoi_luong, tu_ngay, den_ngay, bat, thu_tu, toi_da_giay, tieng, man_hinh, bo_cuc";
 
     private readonly SqliteConnection _db;
     private readonly TimeProvider _time;
@@ -299,6 +308,65 @@ public sealed class ProductionStore : IDisposable
             return (null, $"{data.Lines.Count} chuyền, {data.Products.Count} sản phẩm, {data.Entries.Count} dòng nhập liệu, {data.Defects.Count} dòng hàng lỗi");
         });
 
+    // ---------- Ghi: video cho cảnh Video trên TV ----------
+
+    /// <summary>Thêm (Id = 0) hoặc sửa video. Video mới đứng cuối danh sách. Trả về Id.</summary>
+    public long SaveVideo(TvVideo video, string user)
+    {
+        var id = video.Id;
+        Write(user, id == 0 ? $"Thêm video \"{video.Title}\"" : $"Sửa video #{id}", _ =>
+        {
+            var before = id == 0 ? null : DescribeVideo(id);
+            var args = new (string, object?)[]
+            {
+                ("$id", id), ("$td", video.Title.Trim()), ("$nd", Clean(video.Content)), ("$bn", Clean(video.Banner)), ("$mau", Clean(video.BannerColor)),
+                ("$cc", video.BannerScroll), ("$file", Clean(video.FileName)), ("$size", video.SizeBytes), ("$tl", video.DurationSeconds),
+                ("$tu", video.From is { } f ? Day(f) : null), ("$den", video.To is { } t ? Day(t) : null), ("$bat", video.Enabled),
+                ("$max", video.MaxSeconds), ("$tieng", video.Sound), ("$mh", Clean(video.Screens)), ("$bc", TvVideoLayouts.Normalize(video.Layout)),
+            };
+            if (id == 0)
+            {
+                Execute("""
+                    INSERT INTO video_tv(tieu_de, noi_dung, banner, mau_banner, chu_chay, ten_file, dung_luong, thoi_luong, tu_ngay, den_ngay, bat, thu_tu, toi_da_giay, tieng, man_hinh, bo_cuc)
+                    VALUES($td, $nd, $bn, $mau, $cc, $file, $size, $tl, $tu, $den, $bat, (SELECT COALESCE(MAX(thu_tu), -1) + 1 FROM video_tv), $max, $tieng, $mh, $bc)
+                    """, args);
+                id = (long)Scalar("SELECT last_insert_rowid()")!;
+            }
+            else if (Execute("""
+                UPDATE video_tv SET tieu_de = $td, noi_dung = $nd, banner = $bn, mau_banner = $mau, chu_chay = $cc, ten_file = $file, dung_luong = $size,
+                    thoi_luong = $tl, tu_ngay = $tu, den_ngay = $den, bat = $bat, toi_da_giay = $max, tieng = $tieng, man_hinh = $mh, bo_cuc = $bc
+                WHERE id = $id
+                """, args) == 0)
+                throw new InvalidOperationException($"Không có video #{id}.");
+            return (before, DescribeVideo(id));
+        });
+        return id;
+    }
+
+    public void DeleteVideo(long id, string user) =>
+        Write(user, $"Xoá video #{id}", _ =>
+        {
+            var before = DescribeVideo(id);
+            Execute("DELETE FROM video_tv WHERE id = $id", ("$id", id));
+            return (before, null);
+        });
+
+    /// <summary>Đưa video lên trước (delta &lt; 0) hoặc ra sau (delta &gt; 0) một bậc trong thứ tự phát.</summary>
+    public void MoveVideo(long id, int delta, string user) =>
+        Write(user, $"Đổi thứ tự video #{id}", _ =>
+        {
+            var ids = Rows("SELECT id FROM video_tv ORDER BY thu_tu, id", r => r.GetInt64(0));
+            var from = ids.IndexOf(id);
+            if (from < 0)
+                throw new InvalidOperationException($"Không có video #{id}.");
+            var to = Math.Clamp(from + Math.Sign(delta), 0, ids.Count - 1);
+            ids.RemoveAt(from);
+            ids.Insert(to, id);
+            for (var i = 0; i < ids.Count; i++)
+                Execute("UPDATE video_tv SET thu_tu = $tt WHERE id = $id", ("$tt", i), ("$id", ids[i]));
+            return ($"vị trí {from + 1}", $"vị trí {to + 1}");
+        });
+
     /// <summary>Chép cơ sở dữ liệu ra file khác khi đang chạy (dùng để sao lưu).</summary>
     public void Backup(string targetPath)
     {
@@ -436,6 +504,43 @@ public sealed class ProductionStore : IDisposable
         return string.Join(" · ", Enumerable.Range(0, 7).Select(i => r.IsDBNull(i) ? null : Text(r.GetValue(i))).OfType<string>());
     }
 
+    private string? DescribeVideo(long id)
+    {
+        using var cmd = Command($"SELECT {VideoColumns} FROM video_tv WHERE id = $id", ("$id", id));
+        using var r = cmd.ExecuteReader();
+        if (!r.Read())
+            return null;
+        var v = ReadVideo(r);
+        return string.Join(" · ", new[]
+        {
+            v.Title, v.FileName, v.Enabled ? "bật" : "tắt", $"bố cục {v.Layout}",
+            v.From is null && v.To is null ? null : $"{v.From:dd/MM/yyyy}–{v.To:dd/MM/yyyy}",
+            v.MaxSeconds is { } m ? $"tối đa {m} giây" : null, v.Sound ? "có tiếng" : null, v.Screens is null ? null : $"TV {v.Screens}",
+            v.Banner is null ? null : $"banner: {v.Banner}",
+        }.OfType<string>().Where(x => x.Length > 0));
+    }
+
+    private static TvVideo ReadVideo(SqliteDataReader r) => new()
+    {
+        Id = r.GetInt64(0),
+        Title = r.GetString(1),
+        Content = OptString(r, 2),
+        Banner = OptString(r, 3),
+        BannerColor = OptString(r, 4),
+        BannerScroll = r.GetBoolean(5),
+        FileName = OptString(r, 6),
+        SizeBytes = r.IsDBNull(7) ? null : r.GetInt64(7),
+        DurationSeconds = OptNumber(r, 8),
+        From = r.IsDBNull(9) ? null : DateOnly.ParseExact(r.GetString(9), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+        To = r.IsDBNull(10) ? null : DateOnly.ParseExact(r.GetString(10), "yyyy-MM-dd", CultureInfo.InvariantCulture),
+        Enabled = r.GetBoolean(11),
+        Order = r.GetInt32(12),
+        MaxSeconds = r.IsDBNull(13) ? null : r.GetInt32(13),
+        Sound = r.GetBoolean(14),
+        Screens = OptString(r, 15),
+        Layout = TvVideoLayouts.Normalize(OptString(r, 16)),
+    };
+
     private ProductionData ReadAll()
     {
         var shifts = Rows("SELECT ma, ten, dot1_bd, dot1_kt, dot2_bd, dot2_kt, dot3_bd, dot3_kt, dang_dung FROM ca ORDER BY thu_tu, ma", r =>
@@ -488,6 +593,7 @@ public sealed class ProductionStore : IDisposable
                 ImageFiles = OptString(r, 6),
                 Note = OptString(r, 7),
             });
+        var videos = Rows($"SELECT {VideoColumns} FROM video_tv ORDER BY thu_tu, id", ReadVideo);
         var shown = Scalar("SELECT gia_tri FROM cai_dat WHERE khoa = 'ngay_hien_thi'") as string;
         return new ProductionData
         {
@@ -500,6 +606,7 @@ public sealed class ProductionStore : IDisposable
             MonthTargets = targets,
             Entries = entries,
             Defects = defects,
+            Videos = videos,
             DisplayDateOverride = shown is null ? null : DateOnly.ParseExact(shown, "yyyy-MM-dd", CultureInfo.InvariantCulture),
         };
     }
@@ -513,10 +620,12 @@ public sealed class ProductionStore : IDisposable
             return;
         using var tx = _db.BeginTransaction();
         _tx = tx;
-        if (version == 1)
+        if (version is 1 or 2)
         {
-            // 4.0.x → bản có PPH: thêm cột, giữ nguyên dữ liệu.
-            Execute($"ALTER TABLE nhap_lieu ADD COLUMN pph_muc_tieu REAL; PRAGMA user_version = {SchemaVersion};");
+            // Bản cũ → bản mới: thêm cột/bảng, giữ nguyên dữ liệu.
+            if (version == 1)
+                Execute("ALTER TABLE nhap_lieu ADD COLUMN pph_muc_tieu REAL;"); // 4.0.x → 4.1: PPH mục tiêu
+            Execute(VideoTable + $"PRAGMA user_version = {SchemaVersion};"); // 4.1 → 4.2: cảnh Video trên TV
             tx.Commit();
             _tx = null;
             return;
@@ -550,6 +659,7 @@ public sealed class ProductionStore : IDisposable
             CREATE INDEX hang_loi_ngay ON hang_loi(ngay, ma_chuyen);
             CREATE TABLE nhat_ky(id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT NOT NULL, nguoi TEXT NOT NULL, viec TEXT NOT NULL, truoc TEXT, sau TEXT);
             CREATE TABLE cai_dat(khoa TEXT PRIMARY KEY, gia_tri TEXT);
+            {VideoTable}
             PRAGMA user_version = {SchemaVersion};
             """);
         tx.Commit();

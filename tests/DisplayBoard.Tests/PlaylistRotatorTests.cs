@@ -103,4 +103,54 @@ public class PlaylistRotatorTests
         time.Advance(TimeSpan.FromSeconds(15));
         Assert.Equal(ViewIds.Notice, rotator.CurrentViewId);
     }
+
+    [Fact]
+    public void Video_scene_plays_one_video_per_round_for_its_length()
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero));
+        var snapshot = Snapshot() with
+        {
+            TvVideos =
+            [
+                new TvVideoItem { Id = 1, Title = "PCCC", VideoPath = "a.mp4", DurationSeconds = 30 },
+                new TvVideoItem { Id = 2, Title = "5S", VideoPath = "b.mp4", MaxSeconds = 20 },
+                // Hết hạn, chỉ TV 3, hoặc mất file: không phát trên màn hình máy chủ.
+                new TvVideoItem { Id = 3, Title = "Cũ", VideoPath = "c.mp4", To = new DateOnly(2026, 12, 3) },
+                new TvVideoItem { Id = 4, Title = "TV3", VideoPath = "d.mp4", Screens = ["3"] },
+                new TvVideoItem { Id = 5, Title = "Mất file", VideoPath = null },
+            ],
+        };
+        var views = ViewCatalog.CreateDefault().Select(v => v.Id == ViewIds.Video ? new VideoViewDefinition(time) : v).ToList();
+        using var rotator = new PlaylistRotator(views, () => snapshot, time);
+        var rounds = new List<(string, int)>();
+        rotator.Advanced += (_, e) => rounds.Add(e);
+
+        // Số giây cấu hình (5) và giới hạn trang (60) không áp dụng: phát theo độ dài video.
+        var playlist = Playlist(ViewIds.Video, ViewIds.Overview);
+        playlist[0].Seconds = 5;
+        rotator.Start(playlist, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(25));
+        Assert.Equal(1, VideoViewDefinition.Pick(snapshot, new DateOnly(2026, 12, 4), rotator.CurrentRound)!.Id);
+        time.Advance(TimeSpan.FromSeconds(39));
+        Assert.Equal(ViewIds.Video, rotator.CurrentViewId);
+        time.Advance(TimeSpan.FromSeconds(1));   // 30 giây video + 10 giây dự phòng
+        Assert.Equal(ViewIds.Overview, rotator.CurrentViewId);
+        time.Advance(TimeSpan.FromSeconds(15));
+        Assert.Equal((ViewIds.Video, 1), (rotator.CurrentViewId, rotator.CurrentRound));
+        Assert.Equal(2, VideoViewDefinition.Pick(snapshot, new DateOnly(2026, 12, 4), 1)!.Id);
+        time.Advance(TimeSpan.FromSeconds(20));  // tối đa 20 giây
+        Assert.Equal(ViewIds.Overview, rotator.CurrentViewId);
+        Assert.Equal([(ViewIds.Video, 0), (ViewIds.Overview, 0), (ViewIds.Video, 1), (ViewIds.Overview, 1)], rounds);
+        Assert.Equal([1, 2], VideoViewDefinition.Playable(snapshot, new DateOnly(2026, 12, 4)).Select(v => v.Id));
+        Assert.Equal([1, 2, 4], VideoViewDefinition.Playable(snapshot, new DateOnly(2026, 12, 4), "3").Select(v => v.Id));
+    }
+
+    [Fact]
+    public void Video_scene_is_skipped_without_videos()
+    {
+        var time = new FakeTimeProvider();
+        var snapshot = Snapshot();
+        using var rotator = new PlaylistRotator(ViewCatalog.CreateDefault(), () => snapshot, time);
+        rotator.Start(Playlist(ViewIds.Video, ViewIds.Ranking), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(60));
+        Assert.Equal(ViewIds.Ranking, rotator.CurrentViewId);
+    }
 }

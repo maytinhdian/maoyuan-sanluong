@@ -27,7 +27,8 @@ public sealed partial class DisplayHostViewModel : ObservableObject, IDisposable
         _factory = factory;
         _dispatcher = Dispatcher.CurrentDispatcher;
         _rotator = new PlaylistRotator(definitions, () => _snapshots.Current, TimeProvider.System);
-        _rotator.ViewChanged += (_, id) => _dispatcher.BeginInvoke(() => Show(id));
+        // Mỗi lượt (kể cả lượt mới của cùng view, vd playlist chỉ có cảnh Video) đều báo để cảnh Video đổi sang video kế.
+        _rotator.Advanced += (_, e) => _dispatcher.BeginInvoke(() => Show(e.ViewId, e.Round));
         _snapshots.SnapshotChanged += OnSnapshotChanged;
     }
 
@@ -36,21 +37,30 @@ public sealed partial class DisplayHostViewModel : ObservableObject, IDisposable
         if (playlist.Count == 0)
             playlist = [new PlaylistItem { ViewId = ViewIds.Overview }];
         _rotator.Start(playlist, TimeSpan.FromSeconds(Math.Max(3, config.DefaultViewSeconds)), TimeSpan.FromSeconds(Math.Max(5, config.MaxPagedViewSeconds)));
-        Show(_rotator.CurrentViewId);
+        Show(_rotator.CurrentViewId, _rotator.CurrentRound);
     }
 
     public void Next() => _rotator.Advance();
 
-    private void Show(string viewId)
+    private void Show(string viewId, int round)
     {
         if (CurrentView is not null && string.Equals(CurrentView.ViewId, viewId, StringComparison.OrdinalIgnoreCase))
+        {
+            if (CurrentView is VideoViewModel same)
+                same.ShowRound(round, force: false);
             return;
+        }
         if (!_views.TryGetValue(viewId, out var view))
         {
             view = _factory.Create(viewId);
             _views[viewId] = view;
+            // Hết video thì chuyển cảnh ngay, không chờ hết giờ dự phòng.
+            if (view is VideoViewModel video)
+                video.Finished += (_, _) => { if (ReferenceEquals(CurrentView, video)) _rotator.Advance(); };
         }
         view.Update(_snapshots.Current ?? DisplayDataSnapshot.Empty(DateTimeOffset.Now));
+        if (view is VideoViewModel next)
+            next.ShowRound(round);
         CurrentView?.OnDeactivated();
         CurrentView = view;
         view.OnActivated();

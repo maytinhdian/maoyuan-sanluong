@@ -513,6 +513,75 @@ public sealed class EntryApiTests : IAsyncLifetime
     private static async Task<string> ErrorAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString()!;
 
+    [Fact]
+    public async Task Manager_adds_a_tv_video_and_it_reaches_the_tv()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _http.GetAsync("/api/quanly/videos")).StatusCode);
+        var token = await LoginAsync("999999");
+        var bad = await _http.PostAsJsonAsync("/api/quanly/video", new { id = 0, title = " ", enabled = true });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var saved = await PostAsync("/api/quanly/video", new
+        {
+            id = 0, title = "An toàn lao động", content = "Không để vải vụn gần ổ điện\nBiết vị trí bình chữa cháy", banner = "Diễn tập PCCC 15:30",
+            bannerColor = "#15803D", bannerScroll = true, enabled = true, sound = false, screens = new[] { "1" }, layout = "B",
+        });
+        var id = saved.GetProperty("selected").GetInt64();
+
+        // Không phải video thì từ chối, không để lại file.
+        var notVideo = await _http.PostAsync($"/api/quanly/video/{id}/file", new ByteArrayContent("hello"u8.ToArray()));
+        Assert.Equal(HttpStatusCode.BadRequest, notVideo.StatusCode);
+        var folder = Path.Combine(_folder, "images", "video_tv");
+        Assert.True(!Directory.Exists(folder) || Directory.GetFiles(folder).Length == 0);
+
+        // Video lớn hơn giới hạn 30 MB mặc định của máy chủ, gửi nguyên file trong thân yêu cầu.
+        var upload = await _http.PostAsync($"/api/quanly/video/{id}/file?duration=125.43", Mp4(40 * 1024 * 1024));
+        Assert.True(upload.IsSuccessStatusCode, await upload.Content.ReadAsStringAsync());
+        var video = _database.Store.Load().Videos.Single();
+        Assert.Equal(("video_1_20260930_134200.mp4", 40L * 1024 * 1024, 125.4m, "B", "1"), (video.FileName, video.SizeBytes!.Value, video.DurationSeconds!.Value, video.Layout, video.Screens));
+        Assert.True(File.Exists(Path.Combine(folder, video.FileName!)));
+
+        var list = await _http.GetFromJsonAsync<JsonElement>("/api/quanly/videos");
+        Assert.Equal("An toàn lao động", list.GetProperty("videos")[0].GetProperty("title").GetString());
+        Assert.Contains(list.GetProperty("screens").EnumerateArray(), s => s.GetProperty("id").GetString() == "hdmi");
+        var file = await _http.GetAsync($"/api/quanly/video-file?file={video.FileName}&token={token}");
+        Assert.Equal("video/mp4", file.Content.Headers.ContentType!.MediaType);
+
+        // Đổi file: file cũ bị xoá. Xoá video: xoá luôn file.
+        await _http.PostAsync($"/api/quanly/video/{id}/file", Mp4(1024));
+        Assert.Single(Directory.GetFiles(folder));
+        var second = (await PostAsync("/api/quanly/video", new { id = 0, title = "5S", enabled = true })).GetProperty("selected").GetInt64();
+        var moved = await PostAsync($"/api/quanly/video/{second}/move?delta=-1", new { });
+        Assert.Equal("5S", moved.GetProperty("videos")[0].GetProperty("title").GetString());
+        Assert.True((await _http.DeleteAsync($"/api/quanly/video/{id}")).IsSuccessStatusCode);
+        Assert.Empty(Directory.GetFiles(folder));
+        Assert.Equal(["5S"], _database.Store.Load().Videos.Select(v => v.Title));
+    }
+
+    [Fact]
+    public void Tv_video_items_skip_disabled_and_resolve_files()
+    {
+        var files = new Core.Processing.TvVideoFiles(() => Path.Combine(_folder, "images"));
+        Directory.CreateDirectory(files.Folder!);
+        File.WriteAllBytes(Path.Combine(files.Folder!, "a.mp4"), [0, 0, 0, 0x18]);
+        var items = files.Items(
+        [
+            new TvVideo { Id = 1, Title = "A", FileName = "a.mp4", Content = " x \n\n y ", BannerColor = "red", Screens = " 1, HDMI ", Order = 1 },
+            new TvVideo { Id = 2, Title = "Tắt", FileName = "a.mp4", Enabled = false },
+            new TvVideo { Id = 3, Title = "Chưa có file" },
+            new TvVideo { Id = 4, Title = "Mất file", FileName = "b.mp4", Order = 0 },
+        ]);
+        Assert.Equal([4, 1], items.Select(v => v.Id));
+        var a = items[1];
+        Assert.Equal(["x", "y"], a.Lines);
+        Assert.Equal(["1", "hdmi"], a.Screens);
+        Assert.Equal(TvVideoItem.DefaultBannerColor, a.BannerColor);
+        Assert.NotNull(a.VideoPath);
+        Assert.Null(items[0].VideoPath);
+        Assert.True(a.ShowsOn(Today, "hdmi"));
+        Assert.False(a.ShowsOn(Today, "2"));
+    }
+
     private async Task<string> LoginAsync(string pin)
     {
         var response = await _http.PostAsJsonAsync("/api/nhap/login", new { pin });

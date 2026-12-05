@@ -18,6 +18,7 @@ public sealed class PlaylistRotator : IDisposable
     private TimeSpan _maxPagedDuration;
     private ITimer? _timer;
     private int _index = -1;
+    private readonly Dictionary<string, int> _rounds = new(StringComparer.OrdinalIgnoreCase);
 
     public PlaylistRotator(IEnumerable<IDisplayViewDefinition> views, Func<DisplayDataSnapshot?> snapshot, TimeProvider time)
     {
@@ -28,7 +29,13 @@ public sealed class PlaylistRotator : IDisposable
 
     public string CurrentViewId { get; private set; } = ViewIds.Overview;
 
+    /// <summary>Lượt chiếu của view hiện tại (đếm từ 0 cho mỗi view, tăng mỗi lần vòng xoay tới view đó).</summary>
+    public int CurrentRound { get; private set; }
+
     public event EventHandler<string>? ViewChanged;
+
+    /// <summary>Phát mỗi lần chuyển lượt, kể cả khi vẫn là view cũ (playlist chỉ có một view): cảnh Video đổi sang video kế.</summary>
+    public event EventHandler<(string ViewId, int Round)>? Advanced;
 
     public void Start(IReadOnlyList<PlaylistItem> playlist, TimeSpan defaultDuration, TimeSpan maxPagedDuration)
     {
@@ -39,6 +46,7 @@ public sealed class PlaylistRotator : IDisposable
             _defaultDuration = defaultDuration;
             _maxPagedDuration = maxPagedDuration;
             _index = -1;
+            _rounds.Clear();
             _timer = _time.CreateTimer(_ => Advance(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
         Advance();
@@ -49,6 +57,7 @@ public sealed class PlaylistRotator : IDisposable
     {
         string viewId;
         TimeSpan duration;
+        int round;
         lock (_lock)
         {
             if (_timer is null)
@@ -60,13 +69,16 @@ public sealed class PlaylistRotator : IDisposable
                 _index = -1;
                 viewId = ViewIds.Overview;
                 duration = _defaultDuration;
+                round = 0;
             }
             else
             {
                 _index = next.Value;
                 var item = _playlist[_index];
                 viewId = item.ViewId;
-                duration = GetDuration(item, snapshot);
+                round = _rounds.GetValueOrDefault(viewId);
+                _rounds[viewId] = round + 1;
+                duration = GetDuration(item, snapshot, round);
             }
             // Playlist 1 phần tử (hoặc chỉ 1 view có dữ liệu) vẫn đặt timer để tự phục hồi khi dữ liệu thay đổi.
             _timer.Change(duration, Timeout.InfiniteTimeSpan);
@@ -74,8 +86,10 @@ public sealed class PlaylistRotator : IDisposable
 
         var changed = !string.Equals(CurrentViewId, viewId, StringComparison.OrdinalIgnoreCase);
         CurrentViewId = viewId;
+        CurrentRound = round;
         if (changed)
             ViewChanged?.Invoke(this, viewId);
+        Advanced?.Invoke(this, (viewId, round));
     }
 
     private int? FindNext(DisplayDataSnapshot? snapshot)
@@ -90,10 +104,13 @@ public sealed class PlaylistRotator : IDisposable
         return null;
     }
 
-    private TimeSpan GetDuration(PlaylistItem item, DisplayDataSnapshot? snapshot)
+    private TimeSpan GetDuration(PlaylistItem item, DisplayDataSnapshot? snapshot, int round)
     {
         var configured = item.Seconds is > 0 ? TimeSpan.FromSeconds(item.Seconds.Value) : _defaultDuration;
-        var required = snapshot is null ? null : _views[item.ViewId].GetRequiredDuration(snapshot);
+        var definition = _views[item.ViewId];
+        var required = snapshot is null ? null : definition.GetRequiredDuration(snapshot, round);
+        if (definition.ExactDuration && required is not null)
+            return required.Value;
         if (required is null || required <= configured)
             return configured;
         return required.Value < _maxPagedDuration ? required.Value : TimeSpan.FromTicks(Math.Max(_maxPagedDuration.Ticks, configured.Ticks));

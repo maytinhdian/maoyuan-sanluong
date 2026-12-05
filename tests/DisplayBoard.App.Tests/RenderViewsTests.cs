@@ -21,7 +21,7 @@ public class RenderViewsTests
     [
         ViewIds.Overview, ViewIds.Ranking, ViewIds.ProductProgress, ViewIds.TopProducts,
         ViewIds.NotMet, ViewIds.Notice, ViewIds.Detail, ViewIds.MonthProgress, ViewIds.Lines, ViewIds.Hourly,
-        ViewIds.Defects, ViewIds.Defects4, ViewIds.Defects2
+        ViewIds.Defects, ViewIds.Defects4, ViewIds.Defects2, ViewIds.Video, ViewIds.Video + ":B"
     ];
 
     [Theory]
@@ -39,6 +39,23 @@ public class RenderViewsTests
             {
                 // Hàng lỗi cần sheet HANG_LOI và ảnh mẫu của file V20.
                 var snapshot = LoadSampleSnapshot(viewId.StartsWith(ViewIds.Defects, StringComparison.Ordinal) ? "Theo_doi_san_luong_V20_mau.xlsx" : "Theo_doi_san_luong_V18_mau.xlsx");
+                // Cảnh Video: "video" = bố cục A, "video:B" = bố cục B (chỉ kiểm tra khung chữ, file không cần phát được).
+                var layout = viewId.Split(':').ElementAtOrDefault(1) ?? "A";
+                viewId = viewId.Split(':')[0];
+                if (viewId == ViewIds.Video)
+                    snapshot = snapshot with
+                    {
+                        TvVideos =
+                        [
+                            new TvVideoItem
+                            {
+                                Id = 1, Title = "An toàn lao động – Phòng cháy chữa cháy", Layout = layout,
+                                Lines = ["Không để vải vụn gần ổ điện", "Biết vị trí bình chữa cháy gần chuyền", "Khi có chuông: tắt máy, đi theo lối thoát hiểm"],
+                                Banner = "Diễn tập PCCC lúc 15:30 thứ Bảy – tất cả công nhân tham gia", BannerScroll = layout == "B",
+                                VideoPath = Path.Combine(RepoRoot(), "samples", "display-content.xlsx"), DurationSeconds = 30,
+                            },
+                        ],
+                    };
                 var viewModel = new DisplayViewFactory(new ClockViewModel()).Create(viewId);
                 viewModel.Update(snapshot);
                 viewModel.OnActivated();
@@ -50,7 +67,7 @@ public class RenderViewsTests
 
                 var bitmap = new RenderTargetBitmap(1920, 1080, 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(host);
-                Save(bitmap, viewId);
+                Save(bitmap, viewId + (layout == "A" ? "" : "-" + layout));
                 viewModel.OnDeactivated();
             }
             finally

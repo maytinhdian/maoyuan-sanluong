@@ -28,6 +28,7 @@
       <button data-tab="targets">Mục tiêu tháng</button>
       <button data-tab="catalog">Danh mục</button>
       <button data-tab="calendar">Lịch làm việc</button>
+      <button data-tab="videos">Quản lý video</button>
       <button data-tab="files">Xuất / nhập Excel</button>
       <button data-tab="audit">Nhật ký</button>
     </nav>
@@ -119,6 +120,18 @@
         <div class="scroll"><table class="grid"></table></div>
         <div class="bar"><button class="btn add">+ Thêm ngày</button><button class="btn primary save">Lưu lịch làm việc</button></div>
       </section>
+    </div>
+
+    <!-- Video cho cảnh Video trên TV (không liên quan video hàng lỗi) -->
+    <div class="tab hidden" id="tab-videos">
+      <div class="bar">
+        <button class="btn primary" id="addVideo">+ Thêm video</button>
+        <span class="grow"></span>
+        <span class="t2 small">Video lên TV khi đang <b>Bật</b>, trong khoảng ngày đã đặt, và TV đó có cảnh <b>"Video"</b> trong danh sách xoay vòng (cài trong app trên máy chủ). Mỗi lượt xoay phát 1 video, lượt sau phát video kế tiếp.</span>
+      </div>
+      <div class="msg warn hidden" id="videoSceneNote"></div>
+      <div class="scroll"><table class="grid cards" id="videoTable"></table></div>
+      <section class="panel hidden" id="videoEditor"></section>
     </div>
 
     <!-- Xuất và nhập Excel -->

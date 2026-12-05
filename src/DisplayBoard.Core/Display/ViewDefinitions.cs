@@ -68,6 +68,46 @@ public sealed class DefectsViewDefinition(string id, string name, int photosPerP
     public TimeSpan? GetRequiredDuration(DisplayDataSnapshot snapshot) => PageDuration * PageCount(snapshot, photosPerPage);
 }
 
+/// <summary>
+/// Cảnh Video trên màn hình cắm vào máy chủ (bản TV trình duyệt tự tính giống hệt trong board.js).
+/// Lượt chiếu thứ n phát video thứ n trong danh sách video hợp lệ hôm nay. Thời gian = độ dài video (cộng chút dự phòng,
+/// view báo hết video thì chuyển sớm), hoặc số giây tối đa đã đặt.
+/// </summary>
+public sealed class VideoViewDefinition(TimeProvider? time = null) : IDisplayViewDefinition
+{
+    /// <summary>Thêm vào độ dài video phòng khi tải chậm; view báo hết video thì chuyển cảnh ngay.</summary>
+    public static readonly TimeSpan EndSlack = TimeSpan.FromSeconds(10);
+    /// <summary>Video chưa biết độ dài (trình duyệt không đọc được lúc tải lên): chiếu tối đa chừng này rồi chuyển.</summary>
+    public static readonly TimeSpan UnknownLength = TimeSpan.FromMinutes(10);
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    public string Id => ViewIds.Video;
+    public string Name => "Video";
+    public bool ExactDuration => true;
+
+    public bool HasContent(DisplayDataSnapshot snapshot) => Playable(snapshot, Today()).Count > 0;
+
+    public TimeSpan? GetRequiredDuration(DisplayDataSnapshot snapshot, int round) =>
+        Pick(snapshot, Today(), round) is { } video ? PlayTime(video) : null;
+
+    public DateOnly Today() => DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+
+    public static IReadOnlyList<TvVideoItem> Playable(DisplayDataSnapshot snapshot, DateOnly today, string screen = TvVideoItem.ServerScreen) =>
+        snapshot.TvVideos.Where(v => v.ShowsOn(today, screen)).ToList();
+
+    public static TvVideoItem? Pick(DisplayDataSnapshot snapshot, DateOnly today, int round, string screen = TvVideoItem.ServerScreen)
+    {
+        var list = Playable(snapshot, today, screen);
+        return list.Count == 0 ? null : list[(int)((uint)round % (uint)list.Count)];
+    }
+
+    public static TimeSpan PlayTime(TvVideoItem video) =>
+        video.MaxSeconds is > 0 ? TimeSpan.FromSeconds(video.MaxSeconds.Value)
+        : video.DurationSeconds is > 0 ? TimeSpan.FromSeconds(video.DurationSeconds.Value) + EndSlack
+        : UnknownLength;
+}
+
 public static class ViewCatalog
 {
     public static IReadOnlyList<IDisplayViewDefinition> CreateDefault() =>
@@ -86,5 +126,6 @@ public static class ViewCatalog
         new DefectsViewDefinition(ViewIds.Defects, "Hàng lỗi (6 ảnh/trang)", 6),
         new DefectsViewDefinition(ViewIds.Defects4, "Hàng lỗi (4 ảnh dọc/trang)", 4),
         new DefectsViewDefinition(ViewIds.Defects2, "Hàng lỗi (2 ảnh rất lớn/trang)", 2),
+        new VideoViewDefinition(),
     ];
 }

@@ -98,7 +98,10 @@ public sealed class SnapshotService : ISnapshotService, IDisposable
         {
             var sheet = DisplayCalculator.Compute(data);
             var content = MergeProducts(await ReadContentAsync(config.ResolveContentFile(), ct).ConfigureAwait(false), data);
-            var snapshot = _builder.Build(sheet, content, _time.GetLocalNow(), config.ResolveImagesFolder());
+            var snapshot = _builder.Build(sheet, content, _time.GetLocalNow(), config.ResolveImagesFolder()) with
+            {
+                TvVideos = new TvVideoFiles(() => config.ResolveImagesFolder()).Items(data.Videos),
+            };
             Volatile.Write(ref _current, snapshot);
             LastLoadedAt = snapshot.GeneratedAt;
             _logger.LogInformation("Tính bảng hiển thị xong: ngày {Date}, {Rows} chuyền, {Elapsed} ms",

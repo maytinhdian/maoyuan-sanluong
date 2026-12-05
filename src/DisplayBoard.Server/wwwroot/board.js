@@ -22,6 +22,7 @@
     clock: 'M12,1 A11,11 0 1 1 11.99,1 Z M12,4 A8,8 0 1 0 12.01,4 Z M11,6 H13 V11.4 L17,13.8 L16,15.5 L11,12.6 Z',
     check: 'M12,1 A11,11 0 1 1 11.99,1 Z M10.2,15.6 L6.6,12 L5.2,13.4 L10.2,18.4 L18.8,9.8 L17.4,8.4 Z',
     tool: 'M21,6.5 A5.5,5.5 0 0 1 13.4,11.6 L5,20 A2.1,2.1 0 0 1 2,17 L10.4,8.6 A5.5,5.5 0 0 1 17.5,1 L14,4.5 L15,9 L19.5,10 Z',
+    play: 'M2,4 H22 V20 H2 Z M4,6 V18 H20 V6 Z M9.5,8.5 L16,12 L9.5,15.5 Z',
     truck: 'M1,5 H15 V16 H1 Z M15,9 H19.5 L23,12.5 V16 H15 Z M5,15 A2.5,2.5 0 1 1 4.99,15 Z M18,15 A2.5,2.5 0 1 1 17.99,15 Z'
   };
   ICONS.gear = (function () {
@@ -252,6 +253,74 @@
         (slogans ? '<div class="slogans">' + slogans + '</div>' : '');
     }
   };
+
+  // Cảnh Video: video do quản lý tải lên (tab Quản lý video). Mỗi lượt xoay phát một video, lượt sau video kế tiếp
+  // (giống Core/Display/VideoViewDefinition.cs). Hết video thì chuyển cảnh ngay, không chờ hết giờ.
+  var videoRound = 0, videoNow = null;
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function todayIso() {
+    var d = new Date(Date.now() + skewMs + tzMinutes * 60000);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function playableVideos(s) {
+    var t = todayIso(), me = String(tvNumber);
+    return (s.tvVideos || []).filter(function (v) {
+      return v.videoPath && (!v.from || v.from <= t) && (!v.to || v.to >= t) && (!v.screens || !v.screens.length || v.screens.indexOf(me) >= 0);
+    });
+  }
+  function videoPlayMs(v) { return v.maxSeconds > 0 ? v.maxSeconds * 1000 : v.durationSeconds > 0 ? v.durationSeconds * 1000 + 10000 : 600000; }
+  function videoBanner(v, style) {
+    if (!v.banner) return '';
+    var secs = Math.max(12, Math.round(v.banner.length * 0.28 + 8));
+    return '<div class="vban' + (v.bannerScroll ? ' scroll' : '') + '" style="' + (style || '') + 'background:' + color(v.bannerColor) + '">' + icon('megaphone') +
+      '<div class="txt">' + (v.bannerScroll ? '<span style="animation-duration:' + secs + 's">' + esc(v.banner) + '</span>' : esc(v.banner)) + '</div></div>';
+  }
+  function videoTag(v, key) {
+    return '<video class="tvv" src="' + esc(withKey(v.videoPath, key)) + '" autoplay playsinline preload="auto"' + (v.sound ? '' : ' muted') + '></video>' +
+      '<div class="vmsg">Không phát được video ' + esc(v.fileName || '') + '</div>';
+  }
+  VIEWS.video = {
+    title: function () { return videoNow ? String(videoNow.title || '').toUpperCase() : 'VIDEO'; }, icon: 'play', noDateNote: true,
+    hasContent: function (s) { return playableVideos(s).length > 0; },
+    // Bố cục B không dùng đầu trang chung.
+    full: function () { return videoNow && videoNow.layout === 'B'; },
+    render: function (s, page, key) {
+      var v = videoNow;
+      if (!v) return '';
+      var lines = v.lines || [];
+      if (v.layout === 'B') {
+        return '<div class="vfull"><div class="vbox" style="position:absolute;left:0;top:0;right:0;bottom:0;border:0;border-radius:0">' + videoTag(v, key) + '</div>' +
+          '<div class="vtop"><h1 class="ell">' + esc(String(v.title || '').toUpperCase()) + '</h1><div class="t js-time"></div></div>' +
+          (lines.length ? '<div class="vover" style="bottom:' + (v.banner ? 150 : 48) + 'px">' + lines.map(esc).join(' · ') + '</div>' : '') +
+          videoBanner(v) + '</div>';
+      }
+      var h = v.banner ? 772 : 882;
+      return '<div style="display:flex;margin:28px 40px 0;height:' + h + 'px;flex:none">' +
+        '<div class="vbox" style="flex:1;min-width:0">' + videoTag(v, key) + '</div>' +
+        (lines.length ? '<div class="vside" style="width:500px;margin-left:28px;flex:none"><h2>NỘI DUNG</h2><div class="fit"><div class="inner"><ul>' +
+          lines.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div></div>' : '') +
+        '</div>' + (v.banner ? '<div style="margin:22px 40px 0;height:100px;display:flex">' + videoBanner(v, 'flex:1;') + '</div>' : '');
+    }
+  };
+
+  // Gắn sự kiện cho thẻ video vừa vẽ: có tiếng thì thử phát có tiếng (trình duyệt chặn thì phát không tiếng),
+  // hết video thì sang cảnh kế, lỗi thì báo trên màn và chuyển sau 5 giây.
+  function startVideo(root) {
+    var el = root.querySelector('video.tvv');
+    if (!el) return;
+    el.onended = function () { if (currentId === 'video') { clearTimeout(rotTimer); advance(); } };
+    el.onerror = function () {
+      if (currentId !== 'video') return;
+      el.parentNode.className += ' err';
+      clearTimeout(rotTimer);
+      rotTimer = setTimeout(advance, 5000);
+    };
+    if (videoNow && videoNow.sound) {
+      el.muted = false;
+      var p = el.play();
+      if (p && p.catch) p.catch(function () { el.muted = true; el.play(); });
+    }
+  }
 
   VIEWS.detail = {
     title: function () { return 'CHI TIẾT SẢN LƯỢNG'; }, icon: 'list',
@@ -617,6 +686,7 @@
     playlist = (state.screen.playlist || []).filter(function (p) { return VIEWS[p.viewId]; });
     if (playlist.length === 0) playlist = [{ viewId: 'overview' }];
     index = -1;
+    videoRound = 0;
     advance();
   }
 
@@ -638,9 +708,17 @@
       var required = view.paged ? view.pageMs * view.pageCount(snap) : 0;
       var maxMs = state.screen.maxPagedSeconds * 1000;
       ms = !required || required <= configured ? configured : (required < maxMs ? required : Math.max(maxMs, configured));
+      if (id === 'video') {
+        var vids = playableVideos(snap);
+        videoNow = vids[videoRound % vids.length];
+        videoRound++;
+        ms = videoPlayMs(videoNow);
+      }
     }
+    clearTimeout(rotTimer);
     rotTimer = setTimeout(advance, ms);
-    if (id !== currentId) show(id);
+    // Cảnh Video vẽ lại mỗi lượt (kể cả khi playlist chỉ có cảnh này) để phát video kế tiếp.
+    if (id !== currentId || id === 'video') show(id);
   }
 
   function show(id) {
@@ -659,11 +737,13 @@
 
   function render(animate) {
     if (!state || !state.data || !currentId) return;
+    // Dữ liệu mới không vẽ lại cảnh Video: video đang phát sẽ bị phát lại từ đầu.
+    if (!animate && currentId === 'video' && stage.querySelector('video.tvv')) return;
     var s = state.data, view = VIEWS[currentId];
     if (view.pageCount && page >= view.pageCount(s)) page = 0;
     var m = s.summary;
-    var note = m.isToday || m.productCount === 0 ? '' : 'Dữ liệu ngày ' + dmy(m.date);
-    var html = (view.background ? view.background(s, page, key) : '') +
+    var note = m.isToday || m.productCount === 0 || view.noDateNote ? '' : 'Dữ liệu ngày ' + dmy(m.date);
+    var html = view.full && view.full() ? view.render(s, page, key) : (view.background ? view.background(s, page, key) : '') +
       '<div class="hdr" style="position:relative;' + (view.headerBg ? 'background:' + view.headerBg : '') + '">' +
       icon(view.icon, 'icon', view.iconColor ? 'fill:' + view.iconColor : '') +
       '<div class="ttl"><h1 class="ell">' + esc(view.title(s, page)) + '</h1>' + (note ? '<div class="note">' + note + '</div>' : '') + '</div>' +
@@ -677,6 +757,7 @@
     stage.appendChild(el);
     fitAll(el);
     tick();
+    if (currentId === 'video') startVideo(el);
   }
 
   // Thu nhỏ nội dung thẻ cho vừa ô (giống Viewbox StretchDirection=DownOnly).

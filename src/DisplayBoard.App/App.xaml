@@ -30,6 +30,7 @@
             <DataTemplate DataType="{x:Type vm:LinesViewModel}"><d:LinesView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:HourlyViewModel}"><d:HourlyView /></DataTemplate>
             <DataTemplate DataType="{x:Type vm:DefectsViewModel}"><d:DefectsView /></DataTemplate>
+            <DataTemplate DataType="{x:Type vm:VideoViewModel}"><d:VideoView /></DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

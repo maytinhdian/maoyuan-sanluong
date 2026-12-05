@@ -24,6 +24,12 @@ App Windows chạy trên một máy chủ ở xưởng: lưu sản lượng củ
   - Nhập ở `/nhap` (Sửa kế hoạch) hoặc tab **Theo ngày** của `/quan-ly` (cột Số người, PPH MT). Số người và PPH của ngày làm trước được điền sẵn; nút **Chép kế hoạch ngày trước** chép cả hai.
   - TV: màn `detail` có cột **Số người** và **PPH thực tế / MT** (xanh ≥ 100%, vàng ≥ 90%, đỏ dưới 90% so với PPH mục tiêu); dòng TỔNG là PPH chung của các chuyền có số người.
   - File `sanluong.db` được nâng cấp tự động (thêm cột `pph_muc_tieu`); bản 4.0.x không mở được file đã nâng cấp. Mẫu Excel V20 chưa có cột PPH nên file Excel xuất ra không có PPH mục tiêu (MT/giờ vẫn đúng).
+- **Cảnh Video (từ 4.2.0):** tab **Quản lý video** của `/quan-ly`, riêng với video hàng lỗi.
+  - Tải video lên (MP4, WebM, MOV…, tối đa 300 MB/video; lưu ở `images\video_tv` trong thư mục dữ liệu), đặt tiêu đề, nội dung (mỗi dòng một ý), banner (chọn màu, có thể cho chữ chạy), ngày hiện từ–đến, bật/tắt, thứ tự phát và TV nào chiếu (từng TV mạng hoặc màn hình HDMI cắm vào máy chủ).
+  - Mỗi video chọn một bố cục: **A** đầu trang như các cảnh khác, video bên trái, khung NỘI DUNG bên phải, banner dưới cùng; **B** video phủ cả màn, tiêu đề và nội dung đè lên video, banner sát đáy.
+  - Thêm cảnh **Video** (`video`) vào danh sách xoay của TV trong app. Mỗi lượt xoay phát một video, lượt sau phát video kế tiếp; hết video thì chuyển cảnh ngay (hoặc cắt ở số giây tối đa đã đặt), không theo số giây của cảnh.
+  - Mặc định tắt tiếng; tích **Bật tiếng** thì TV có loa phát tiếng (trình duyệt trên TV chặn tự phát có tiếng thì phát không tiếng). Bản WPF cần bộ giải mã Windows cho định dạng video đó.
+  - File `sanluong.db` được nâng cấp tự động (thêm bảng `video_tv`); bản 4.1.x trở về trước không mở được file đã nâng cấp.
 - **Tự xuất Excel:** mỗi ngày lúc 22:00 (đổi ở tab Cài đặt) ra `XuatExcel\SanLuong_năm-tháng-ngày.xlsx`, đúng mẫu V20, các cột tính vẫn là công thức.
 
 ## Bản 3.x: nhập liệu qua trình duyệt (ghi vào Excel)
@@ -102,7 +108,7 @@ Bộ cài (`DisplayBoard-Setup-<phiên bản>.exe`, dùng Inno Setup, script ở
 
 Ảnh sản phẩm và ảnh nền thông báo đặt trong thư mục `images` cạnh file Excel. Ảnh sản phẩm đặt tên theo mã, ví dụ `883.jpg`.
 
-## 10 nội dung hiển thị
+## Các nội dung hiển thị
 
 | Id | Nội dung |
 |---|---|
@@ -118,6 +124,7 @@ Bộ cài (`DisplayBoard-Setup-<phiên bản>.exe`, dùng Inno Setup, script ở
 | `hourly` | Sản lượng từng giờ (GIỜ 1–12) của mỗi chuyền, tô màu so với mục tiêu mỗi giờ, kèm % tiến độ theo giờ |
 | `defects` | Hàng lỗi hôm nay. File V20: lưới ảnh QC chụp (sheet HANG_LOI, ảnh trong `images\hang_loi`), 6 ảnh/trang, kèm loại lỗi, số lượng và tổng số lỗi từng chuyền. Video hàng lỗi chiếu trong ô như ảnh, tự phát lặp lại, tắt tiếng (máy chạy app cần bộ giải mã Windows cho định dạng đó, vd. HEVC/WebM; thiếu thì ô báo không phát được). File V19: bảng số lỗi và tỷ lệ lỗi từng chuyền |
 | `defects-4`, `defects-2` | Hàng lỗi như trên nhưng ảnh chiếm cả màn hình, tổng số lỗi ghi ở chân trang: `defects-4` là 4 ảnh xếp một hàng (ô dọc, hợp ảnh chụp dọc bằng điện thoại), `defects-2` là 2 ảnh rất lớn/trang |
+| `video` | Video do quản lý tải lên ở tab Quản lý video, bố cục A hoặc B theo từng video, mỗi lượt một video |
 
 **Phần thiếu hôm trước (cần bù)** chỉ tính trong cùng tháng: lấy ngày làm gần nhất trước đó của chuyền trong tháng. Ngày làm đầu tiên của tháng không mang phần thiếu của tháng trước sang (tháng trước coi như không đạt).
 
