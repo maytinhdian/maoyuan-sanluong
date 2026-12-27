@@ -5,6 +5,7 @@ using DisplayBoard.Core.Data;
 using DisplayBoard.Core.Entry;
 using DisplayBoard.Core.Models;
 using DisplayBoard.Core.Processing;
+using DisplayBoard.Core.Update;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
@@ -14,7 +15,8 @@ namespace DisplayBoard.Server;
 /// Trang quản lý /quan-ly (bản 4.x): kế hoạch và số liệu mọi ngày, mục tiêu tháng, danh mục, nhật ký sửa, xuất Excel,
 /// nhập dữ liệu từ file Excel cũ. Đăng nhập bằng mã PIN như /nhap; chỉ người được đánh dấu "Quản lý" mới vào được.
 /// </summary>
-internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeProvider time, Func<DisplayConfiguration> config)
+internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeProvider time, Func<DisplayConfiguration> config,
+    UpdateService? updates = null)
 {
     private static readonly TimeSpan PreviewLifetime = TimeSpan.FromMinutes(30);
     /// <summary>Sửa phiếu lỗi và danh sách ảnh của nó tuần tự: đọc lại phiếu mới nhất rồi mới ghi, không ghi đè thay đổi của người khác.</summary>
@@ -339,6 +341,24 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
             return Catalog(Store.Load());
         }));
 
+        // Cập nhật phần mềm (tab "Cập nhật"): xem bản đang chạy, kiểm tra bản mới trên GitHub, tải và cài.
+        app.MapGet("/api/quanly/update", (HttpContext http, CancellationToken _) => Run(http, _ => UpdateView(Updates.Status)));
+
+        app.MapPost("/api/quanly/update/check", (HttpContext http, CancellationToken ct) =>
+            Run(http, async _ => (object)UpdateView(await Updates.CheckAsync(ct).ConfigureAwait(false))));
+
+        app.MapPost("/api/quanly/update/install", (HttpContext http, CancellationToken ct) => Run(http, user =>
+        {
+            var status = Updates.Status;
+            if (status.Stage != UpdateStage.Idle)
+                throw new EntryException("Đang cập nhật, chờ một chút.");
+            if (!status.UpdateAvailable)
+                throw new EntryException("Chưa có bản mới để cài. Bấm \"Kiểm tra bản mới\" trước.");
+            // Tải và cài chạy nền trên máy chủ; trang hỏi lại trạng thái mỗi giây.
+            _ = Task.Run(() => Updates.InstallAsync(user.Name, CancellationToken.None));
+            return UpdateView(Updates.Status with { Stage = UpdateStage.Downloading, DownloadPercent = 0, Message = "Đang bắt đầu tải..." });
+        }));
+
         app.MapGet("/api/quanly/audit", (HttpContext http, CancellationToken _) => Run(http, _ => Store.Audit(300)));
 
         app.MapGet("/api/quanly/export", (HttpContext http, DateOnly? date, DateOnly? month) =>
@@ -517,6 +537,22 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
     }
 
     // ---------- Phụ ----------
+
+    private UpdateService Updates => updates ?? throw new EntryException("Máy chủ này không bật cập nhật qua trình duyệt.");
+
+    private static object UpdateView(UpdateStatus s) => new
+    {
+        s.CurrentVersion,
+        Stage = s.Stage.ToString(),
+        s.UpdateAvailable,
+        s.CheckedAt,
+        s.DownloadPercent,
+        s.Message,
+        s.Error,
+        Latest = s.Latest is { } r
+            ? new { Version = r.Version.ToString(3), r.Title, r.Notes, r.PublishedAt, r.InstallerName, SizeMb = Math.Round(r.InstallerSize / 1048576.0, 1), r.PageUrl }
+            : null,
+    };
 
     private EntryUser? Manager(HttpContext http) =>
         auth.Authenticate(http) is { Manager: true } user && ManagerPinProblem(user) is null ? user : null;

@@ -128,6 +128,8 @@
     $('targetMonth').value = (state.catalog.displayDate || today).slice(0, 7);
     $('exportMonth').value = today.slice(0, 7);
     showTab(state.tab);
+    // Có bản mới thì hiện chấm đỏ ở tab Cập nhật.
+    api('/api/quanly/update').then(renderUpdate).catch(() => { });
   }
 
   // ---------- Tab ----------
@@ -141,6 +143,7 @@
     if (tab === 'calendar') renderCalendar();
     if (tab === 'audit') loadAudit();
     if (tab === 'videos') loadVideos();
+    if (tab === 'update') loadUpdate();
   }
 
   // ---------- Bảng sửa được dùng chung ----------
@@ -963,4 +966,75 @@
   }
 
   if (state.token) start().catch(() => showLogin()); else showLogin();
+
+  // ---------- Cập nhật phần mềm ----------
+  let updateTimer = null;
+  const fmtTime = (s) => s ? new Date(s).toLocaleString('vi-VN') : 'chưa kiểm tra';
+
+  async function loadUpdate() {
+    try { renderUpdate(await api('/api/quanly/update')); } catch (e) { toast(e.message, true); return; }
+    // Chưa kiểm tra lần nào từ khi mở app thì kiểm tra luôn.
+    if (!state.update.checkedAt && state.update.stage === 'Idle') checkUpdate();
+  }
+
+  async function checkUpdate() {
+    await busy($('updCheck'), async () => renderUpdate(await api('/api/quanly/update/check', { method: 'POST' })));
+  }
+
+  async function installUpdate() {
+    const u = state.update;
+    if (!u || !u.latest) return;
+    if (!confirm('Cài bản ' + u.latest.version + '?\n\nMáy chủ sẽ sao lưu dữ liệu, cài đè rồi tự mở lại app (khoảng 1 phút). TV tạm mất kết nối trong lúc này.')) return;
+    await busy($('updInstall'), async () => renderUpdate(await api('/api/quanly/update/install', { method: 'POST' })));
+  }
+
+  function renderUpdate(u) {
+    state.update = u;
+    $('updateDot').classList.toggle('hidden', !u.updateAvailable);
+    $('updCurrent').textContent = u.currentVersion;
+    $('updLatest').textContent = u.latest ? u.latest.version + (u.latest.publishedAt ? ' (' + new Date(u.latest.publishedAt).toLocaleDateString('vi-VN') + ')' : '') : '…';
+    $('updChecked').textContent = fmtTime(u.checkedAt);
+    const working = u.stage !== 'Idle';
+    const msg = $('updMsg');
+    const text = u.error || u.message || '';
+    msg.textContent = text;
+    msg.className = 'msg' + (u.error ? ' bad' : u.updateAvailable && !working ? ' warn' : working ? '' : ' ok') + (text ? '' : ' hidden');
+    $('updProgress').classList.toggle('hidden', u.downloadPercent == null);
+    $('updBar').style.width = (u.downloadPercent || 0) + '%';
+    $('updPct').textContent = u.downloadPercent == null ? '' : u.downloadPercent + '%';
+    $('updCheck').disabled = working;
+    $('updInstall').classList.toggle('hidden', !u.updateAvailable);
+    $('updInstall').disabled = working;
+    if (u.latest) $('updInstall').textContent = 'Tải và cài bản ' + u.latest.version + (u.latest.sizeMb ? ' (' + u.latest.sizeMb + ' MB)' : '');
+    $('updNotesBox').classList.toggle('hidden', !u.latest || !u.latest.notes);
+    if (u.latest) {
+      $('updNotesTitle').textContent = 'Có gì mới trong bản ' + u.latest.version;
+      $('updNotes').textContent = u.latest.notes || '';
+    }
+    // Đang tải hoặc cài: hỏi lại mỗi giây. Khi app tự tắt để cài thì máy chủ ngừng trả lời, đợi nó mở lại.
+    clearTimeout(updateTimer);
+    if (working && state.tab === 'update') updateTimer = setTimeout(pollUpdate, 1000);
+  }
+
+  async function pollUpdate() {
+    try {
+      const r = await fetch('/api/quanly/update', { headers: { 'X-Entry-Token': state.token || '' }, cache: 'no-store' });
+      if (r.ok) return renderUpdate(await r.json());
+    } catch { }
+    $('updMsg').className = 'msg';
+    $('updMsg').textContent = 'Máy chủ đang cài bản mới và khởi động lại. Trang tự tải lại khi máy chủ chạy lại...';
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(waitForRestart, 3000);
+  }
+
+  async function waitForRestart() {
+    try {
+      const r = await fetch('/api/info', { cache: 'no-store' });
+      if (r.ok) return location.reload();
+    } catch { }
+    updateTimer = setTimeout(waitForRestart, 3000);
+  }
+
+  $('updCheck').onclick = checkUpdate;
+  $('updInstall').onclick = installUpdate;
 })();

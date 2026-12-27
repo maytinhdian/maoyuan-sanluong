@@ -10,6 +10,10 @@ on:
         description: "Số phiên bản, ví dụ 1.0.0"
         required: true
         default: "1.0.0"
+      notes:
+        description: "Có gì mới (hiện ở trang Cập nhật trong app). Để trống thì lấy tên các PR đã gộp."
+        required: false
+        default: ""
   push:
     tags: ["v*"]
   # Trên PR chỉ build thử bộ cài, không đăng Release.
@@ -48,6 +52,11 @@ jobs:
           & $iscc "/DAppVersion=$env:VERSION" tools/installer/DisplayBoard.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC lỗi" }
           Rename-Item dist/DisplayBoard-win-x64.zip "DisplayBoard-$env:VERSION-win-x64.zip"
+          # Mã SHA256: app tự cập nhật so mã này trước khi cài.
+          Get-ChildItem dist -File | Where-Object { $_.Name -like "DisplayBoard-*" } |
+            ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
+            Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
       - name: Upload installer (PR)
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
@@ -60,11 +69,15 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ inputs.notes }}
         run: |
-          $notes = @"
+          $changes = if ($env:CHANGES) { "## Có gì mới`n$($env:CHANGES -replace '\\n', "`n")`n`n" } else { "" }
+          $notes = $changes + @"
           **DisplayBoard-Setup-$env:VERSION.exe**: bộ cài, chạy file này để cài (Windows 10/11 64-bit, không cần cài .NET).
           **DisplayBoard-$env:VERSION-win-x64.zip**: bản chạy ngay không cần cài, giải nén rồi chạy DisplayBoard.exe.
 
           Lần đầu Windows có thể hiện "Windows protected your PC": bấm "More info" rồi "Run anyway".
+          Lần sau cập nhật ngay trong app: tab Cập nhật, hoặc trang /quan-ly > Cập nhật.
           "@
-          gh release create "v$env:VERSION" "dist/DisplayBoard-Setup-$env:VERSION.exe" "dist/DisplayBoard-$env:VERSION-win-x64.zip" --title "Display Board $env:VERSION" --notes $notes --target $env:GITHUB_SHA
+          $extra = if ($env:CHANGES) { @() } else { @("--generate-notes") }
+          gh release create "v$env:VERSION" "dist/DisplayBoard-Setup-$env:VERSION.exe" "dist/DisplayBoard-$env:VERSION-win-x64.zip" dist/SHA256SUMS.txt --title "Display Board $env:VERSION" --notes $notes --target $env:GITHUB_SHA @extra
