@@ -123,6 +123,11 @@ public sealed class UpdateService : IDisposable
             _logger.LogWarning(ex, "Không kiểm tra được bản cập nhật");
             Fail("Không kết nối được GitHub để kiểm tra bản mới. Kiểm tra mạng Internet của máy chủ rồi thử lại.");
         }
+        finally
+        {
+            // Bị huỷ giữa chừng (vd đóng trang /quan-ly): trả về Idle để lần kiểm tra / cài sau không bị chặn.
+            ResetIf(UpdateStage.Checking);
+        }
         return Status;
     }
 
@@ -158,6 +163,10 @@ public sealed class UpdateService : IDisposable
         {
             _logger.LogError(ex, "Cập nhật lỗi");
             Fail(ex is UpdateException ? ex.Message : $"Cập nhật lỗi: {ex.Message}");
+        }
+        finally
+        {
+            ResetIf(UpdateStage.Downloading);
         }
         return Status;
     }
@@ -207,16 +216,19 @@ public sealed class UpdateService : IDisposable
 
     /// <summary>
     /// Ghi chú phát hành dễ đọc: bỏ ký hiệu Markdown (##, **, link PR), gạch đầu dòng thành "•", bỏ đoạn hướng dẫn tải bộ cài
-    /// cố định mà bước Release thêm vào (bắt đầu từ dòng **DisplayBoard-Setup-...).
+    /// cố định mà bước Release thêm vào (các dòng **DisplayBoard-..., Lần đầu Windows..., Lần sau cập nhật...).
     /// </summary>
+    private static readonly string[] Boilerplate = ["**DisplayBoard-", "Lần đầu Windows", "Lần sau cập nhật"];
+
     public static string PlainNotes(string? body)
     {
         var lines = new List<string>();
         foreach (var raw in (body ?? "").Replace("\r", "").Split('\n'))
         {
             var line = raw.Trim();
-            if (line.StartsWith("**" + InstallerPrefix, StringComparison.OrdinalIgnoreCase))
-                break;
+            // Dòng hướng dẫn cố định của bước Release (đứng trước ghi chú tự tạo từ PR): bỏ, giữ phần còn lại.
+            if (Boilerplate.Any(b => line.StartsWith(b, StringComparison.OrdinalIgnoreCase)))
+                continue;
             line = System.Text.RegularExpressions.Regex.Replace(line, @"^#+\s*", "");
             line = System.Text.RegularExpressions.Regex.Replace(line, @"\[([^\]]*)\]\([^)]*\)", "$1");
             line = System.Text.RegularExpressions.Regex.Replace(line, @" in https://github\.com/\S+/pull/\d+$", "");
@@ -227,7 +239,8 @@ public sealed class UpdateService : IDisposable
                 continue;
             lines.Add(line);
         }
-        return string.Join('\n', lines).Trim();
+        // Gộp nhiều dòng trống liền nhau (chỗ đoạn hướng dẫn vừa bỏ).
+        return System.Text.RegularExpressions.Regex.Replace(string.Join('\n', lines), "\n{3,}", "\n\n").Trim();
     }
 
     public static Version? Parse(string? tag)
@@ -320,6 +333,19 @@ public sealed class UpdateService : IDisposable
         }
         Changed?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    private void ResetIf(UpdateStage stage)
+    {
+        bool changed;
+        lock (_lock)
+        {
+            changed = _status.Stage == stage;
+            if (changed)
+                _status = _status with { Stage = UpdateStage.Idle, DownloadPercent = null, Message = "Đã huỷ." };
+        }
+        if (changed)
+            Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private void Fail(string error) =>

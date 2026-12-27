@@ -121,6 +121,25 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Canceled_check_does_not_block_later_checks()
+    {
+        using var cts = new CancellationTokenSource();
+        var cancelOnce = true;
+        using var updates = new UpdateService(TimeProvider.System, NullLogger<UpdateService>.Instance,
+            http: new HttpClient(new FakeHandler(_ =>
+            {
+                if (cancelOnce) { cancelOnce = false; cts.Cancel(); throw new OperationCanceledException(cts.Token); }
+                return Ok(Encoding.UTF8.GetBytes(Releases()));
+            })), currentVersion: "4.2.0", downloadFolder: _folder);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updates.CheckAsync(cts.Token));
+        Assert.Equal(UpdateStage.Idle, updates.Status.Stage);
+
+        var status = await updates.CheckAsync();
+        Assert.True(status.UpdateAvailable);
+    }
+
+    [Fact]
     public async Task Network_error_is_reported_not_thrown()
     {
         using var updates = new UpdateService(TimeProvider.System, NullLogger<UpdateService>.Instance,
@@ -135,6 +154,10 @@ public sealed class UpdateServiceTests : IDisposable
     {
         var body = "## Có gì mới\n- Trang **Cập nhật** by @x in https://github.com/a/b/pull/22\n\n**DisplayBoard-Setup-4.3.0.exe**: bộ cài\nLần đầu Windows...";
         Assert.Equal("Có gì mới\n• Trang Cập nhật by @x", UpdateService.PlainNotes(body));
+
+        // Bản phát hành không nhập notes: hướng dẫn cố định đứng trước, ghi chú tự tạo từ PR ở sau vẫn phải giữ.
+        var generated = "**DisplayBoard-Setup-4.3.0.exe**: bộ cài\n**DisplayBoard-4.3.0-win-x64.zip**: bản chạy ngay\n\nLần đầu Windows có thể hiện...\nLần sau cập nhật ngay trong app\n## What's Changed\n* 4.3.0: trang Cập nhật by @a in https://github.com/x/y/pull/22\n\n**Full Changelog**: https://github.com/x/y/compare/v4.2.0...v4.3.0";
+        Assert.Equal("What's Changed\n• 4.3.0: trang Cập nhật by @a", UpdateService.PlainNotes(generated));
     }
 
     [Theory]

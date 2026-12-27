@@ -344,8 +344,9 @@ internal sealed class AdminApi(EntryApi auth, DataMaintenance maintenance, TimeP
         // Cập nhật phần mềm (tab "Cập nhật"): xem bản đang chạy, kiểm tra bản mới trên GitHub, tải và cài.
         app.MapGet("/api/quanly/update", (HttpContext http, CancellationToken _) => Run(http, _ => UpdateView(Updates.Status)));
 
-        app.MapPost("/api/quanly/update/check", (HttpContext http, CancellationToken ct) =>
-            Run(http, async _ => (object)UpdateView(await Updates.CheckAsync(ct).ConfigureAwait(false))));
+        // Không gắn với yêu cầu: đóng trang giữa chừng thì máy chủ vẫn kiểm tra xong.
+        app.MapPost("/api/quanly/update/check", (HttpContext http, CancellationToken _) =>
+            Run(http, async _ => (object)UpdateView(await Updates.CheckAsync(CancellationToken.None).ConfigureAwait(false))));
 
         app.MapPost("/api/quanly/update/install", (HttpContext http, CancellationToken ct) => Run(http, user =>
         {
