@@ -30,6 +30,11 @@ App Windows chạy trên một máy chủ ở xưởng: lưu sản lượng củ
   - Thêm cảnh **Video** (`video`) vào danh sách xoay của TV trong app. Mỗi lượt xoay phát một video, lượt sau phát video kế tiếp; hết video thì chuyển cảnh ngay (hoặc cắt ở số giây tối đa đã đặt), không theo số giây của cảnh.
   - Mặc định tắt tiếng; tích **Bật tiếng** thì TV có loa phát tiếng (trình duyệt trên TV chặn tự phát có tiếng thì phát không tiếng). Bản WPF cần bộ giải mã Windows cho định dạng video đó.
   - File `sanluong.db` được nâng cấp tự động (thêm bảng `video_tv`); bản 4.1.x trở về trước không mở được file đã nâng cấp.
+- **Cập nhật phần mềm (từ 4.3.0):** tab **Cập nhật** trong app trên máy chủ và tab **Cập nhật** của `/quan-ly`.
+  - Hiện bản đang chạy, bản mới nhất trên GitHub Releases của repo này và ghi chú "Có gì mới". App tự kiểm tra 1 phút sau khi mở rồi mỗi 6 giờ, có bản mới thì báo ở khay hệ thống (không tự cài).
+  - Bấm **Tải và cài**: tải `DisplayBoard-Setup-x.y.z.exe`, so mã SHA256 (của GitHub hoặc file `SHA256SUMS.txt`), sao lưu `sanluong_..._truoc-cap-nhat.db`, chạy bộ cài im lặng (`/SILENT /RESTARTAPP=1`, giữ chế độ cài cho mọi người hoặc một người), app tự tắt; bộ cài xong thì mở lại app. Cài trong Program Files thì Windows hỏi quyền (UAC) trên máy chủ.
+  - Ghi chú "Có gì mới": nhập ô **notes** khi chạy Actions > Release (xuống dòng bằng `\n`), để trống thì lấy tên các PR.
+  - Repo phải để public để máy chủ đọc được Releases mà không cần đăng nhập.
 - **Tự xuất Excel:** mỗi ngày lúc 22:00 (đổi ở tab Cài đặt) ra `XuatExcel\SanLuong_năm-tháng-ngày.xlsx`, đúng mẫu V20, các cột tính vẫn là công thức.
 
 ## Bản 3.x: nhập liệu qua trình duyệt (ghi vào Excel)

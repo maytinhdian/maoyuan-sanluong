@@ -120,12 +120,21 @@ public sealed class DataMaintenance : IDisposable
             return BackupBeforeImportCore();
     }
 
-    private string BackupBeforeImportCore()
+    /// <summary>Sao lưu ngay trước khi cài bản cập nhật: sanluong_yyyy-MM-dd_HHmmss_truoc-cap-nhat.db (không bị xoá bớt tự động).</summary>
+    public string BackupBeforeUpdate()
+    {
+        lock (_importLock)
+            return BackupBeforeImportCore(BeforeUpdateSuffix);
+    }
+
+    public const string BeforeUpdateSuffix = "_truoc-cap-nhat";
+
+    private string BackupBeforeImportCore(string suffix = BeforeImportSuffix)
     {
         var folder = _config.Current.ResolveBackupFolder();
         Directory.CreateDirectory(folder);
         var now = _time.GetLocalNow().DateTime;
-        var name = $"{BackupPrefix}{now:yyyy-MM-dd_HHmmss}{BeforeImportSuffix}";
+        var name = $"{BackupPrefix}{now:yyyy-MM-dd_HHmmss}{suffix}";
         var path = Path.Combine(folder, name + ".db");
         for (var n = 2; File.Exists(path); n++)
             path = Path.Combine(folder, $"{name}-{n}.db");

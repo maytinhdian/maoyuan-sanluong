@@ -3,7 +3,7 @@
 ; Kết quả: dist/DisplayBoard-Setup-<version>.exe
 
 #ifndef AppVersion
-  #define AppVersion "4.0.6"
+  #define AppVersion "4.3.0"
 #endif
 
 [Setup]
@@ -25,7 +25,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline dialog
 CloseApplications=yes
 
 [Tasks]
@@ -49,6 +49,14 @@ Name: "{userstartup}\Display Board"; Filename: "{app}\DisplayBoard.exe"; Tasks: 
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Display Board"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Display Board"" dir=in action=allow program=""{app}\DisplayBoard.exe"" enable=yes profile=private,domain"; Flags: runhidden; Tasks: firewall
 Filename: "{app}\DisplayBoard.exe"; Description: "Mở Display Board"; Flags: nowait postinstall skipifsilent
+; App tự cập nhật chạy bộ cài im lặng với /RESTARTAPP=1: cài xong mở lại app (người dùng đang đăng nhập, không chạy quyền admin).
+Filename: "{app}\DisplayBoard.exe"; Flags: nowait runasoriginaluser; Check: RestartAfterUpdate
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Display Board"""; Flags: runhidden; RunOnceId: "DelFirewallRule"
+
+[Code]
+function RestartAfterUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RESTARTAPP|0}') = '1');
+end;

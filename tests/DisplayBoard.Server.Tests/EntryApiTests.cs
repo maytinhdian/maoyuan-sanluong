@@ -7,6 +7,7 @@ using DisplayBoard.Core.Data;
 using DisplayBoard.Core.Entry;
 using DisplayBoard.Core.Interfaces;
 using DisplayBoard.Core.Models;
+using DisplayBoard.Core.Update;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DisplayBoard.Server.Tests;
@@ -47,6 +48,18 @@ public sealed class EntryApiTests : IAsyncLifetime
     private EntryService _entry = null!;
     private DataMaintenance _maintenance = null!;
     private BoardServer _server = null!;
+    private UpdateService _updates = null!;
+
+    private sealed class FakeGitHub : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    [{ "tag_name": "v9.9.9", "body": "Bản thử", "assets": [{ "name": "DisplayBoard-Setup-9.9.9.exe", "size": 3, "browser_download_url": "https://dl/x.exe" }] }]
+                    """)
+            });
+    }
 
     public async Task InitializeAsync()
     {
@@ -72,7 +85,10 @@ public sealed class EntryApiTests : IAsyncLifetime
         _database.Store.ReplaceAll(V20Importer.Read(Path.Combine(RepoRoot(), "samples", "Theo_doi_san_luong_V20_mau.xlsx")).Data, "test", "V20");
         _entry = new EntryService(config, _database, clock, NullLogger<EntryService>.Instance);
         _maintenance = new DataMaintenance(_database, config, clock, NullLogger<DataMaintenance>.Instance);
-        _server = new BoardServer(new FakeSnapshots(), config, clock, NullLogger<BoardServer>.Instance, _entry, _maintenance);
+        // GitHub giả: có bản 9.9.9. Không chạy bộ cài thật.
+        _updates = new UpdateService(clock, NullLogger<UpdateService>.Instance, http: new HttpClient(new FakeGitHub()),
+            launch: (_, _) => { }, currentVersion: "4.2.0", downloadFolder: Path.Combine(_folder, "updates"));
+        _server = new BoardServer(new FakeSnapshots(), config, clock, NullLogger<BoardServer>.Instance, _entry, _maintenance, _updates);
         await _server.ApplyAsync(_config);
         _http.BaseAddress = new Uri($"http://127.0.0.1:{port}");
     }
@@ -80,6 +96,7 @@ public sealed class EntryApiTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _server.DisposeAsync();
+        _updates.Dispose();
         _database.Dispose();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         _http.Dispose();
@@ -601,6 +618,27 @@ public sealed class EntryApiTests : IAsyncLifetime
         var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
         return content;
+    }
+
+    [Fact]
+    public async Task Update_tab_is_for_managers_and_shows_new_version()
+    {
+        await LoginAsync("1234");
+        Assert.Equal(HttpStatusCode.Forbidden, (await _http.GetAsync("/api/quanly/update")).StatusCode);
+
+        await LoginAsync("999999");
+        var status = await _http.GetFromJsonAsync<JsonElement>("/api/quanly/update");
+        Assert.Equal("4.2.0", status.GetProperty("currentVersion").GetString());
+        Assert.False(status.GetProperty("updateAvailable").GetBoolean());
+
+        var check = await PostAsync("/api/quanly/update/check", new { });
+        Assert.True(check.GetProperty("updateAvailable").GetBoolean());
+        Assert.Equal("9.9.9", check.GetProperty("latest").GetProperty("version").GetString());
+        Assert.Equal("Bản thử", check.GetProperty("latest").GetProperty("notes").GetString());
+        Assert.Contains("Cập nhật", await _http.GetStringAsync("/quan-ly"));
+
+        var install = await PostAsync("/api/quanly/update/install", new { });
+        Assert.Equal("Downloading", install.GetProperty("stage").GetString());
     }
 
     private async Task<JsonElement> PostAsync(string path, object body)

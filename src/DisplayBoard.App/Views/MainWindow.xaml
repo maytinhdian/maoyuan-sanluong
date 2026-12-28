@@ -460,6 +460,58 @@
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Cập nhật" DataContext="{Binding Update}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="720" HorizontalAlignment="Left" Margin="0,0,0,20">
+                    <GroupBox Header="CẬP NHẬT PHẦN MỀM">
+                        <StackPanel TextBlock.FontWeight="Normal">
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition /><RowDefinition /><RowDefinition />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Bản đang chạy" Style="{StaticResource Label}" />
+                                <TextBlock Grid.Column="1" Text="{Binding CurrentVersion}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="1" Text="Bản mới nhất" Style="{StaticResource Label}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="2" Text="Kiểm tra lúc" Style="{StaticResource Label}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CheckedText}" VerticalAlignment="Center" />
+                            </Grid>
+                            <Border Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,8"
+                                    Visibility="{Binding UpdateAvailable, Converter={StaticResource NullToVisibility}}">
+                                <TextBlock Text="Có bản mới. Bấm nút bên dưới để tải và cài." TextWrapping="Wrap" />
+                            </Border>
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Visibility="{Binding Message, Converter={StaticResource NullToVisibility}}" />
+                            <Border Background="#FEE2E2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="4" Padding="10,6" Margin="0,0,0,8"
+                                    Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}">
+                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                            </Border>
+                            <Grid Margin="0,0,0,8" Visibility="{Binding IsWorking, Converter={StaticResource NullToVisibility}}">
+                                <ProgressBar Height="20" Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay, TargetNullValue=0}" />
+                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold">
+                                    <Run Text="{Binding Percent, Mode=OneWay}" /><Run Text="%" />
+                                </TextBlock>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+                                <Button Content="Kiểm tra bản mới" Command="{Binding CheckCommand}" Margin="0,0,8,0" />
+                                <Button Content="{Binding InstallText}" Style="{StaticResource PrimaryButton}" Command="{Binding InstallCommand}" Margin="0,0,8,0"
+                                        Visibility="{Binding UpdateAvailable, Converter={StaticResource NullToVisibility}}" />
+                                <Button Content="Xem trên GitHub" Command="{Binding OpenReleasePageCommand}" />
+                            </StackPanel>
+                            <TextBlock Foreground="#555" TextWrapping="Wrap"
+                                       Text="App tự kiểm tra bản mới mỗi 6 giờ và báo ở khay hệ thống, không tự cài. Khi bấm cài: app tải bộ cài từ GitHub, kiểm tra mã SHA256, sao lưu dữ liệu (file ..._truoc-cap-nhat.db trong thư mục sao lưu), rồi tự tắt, cài đè và mở lại sau khoảng 1 phút. Dữ liệu sản lượng, ảnh, video và cài đặt giữ nguyên. Quản lý cũng cài được từ trang /quan-ly, tab Cập nhật." />
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="CÓ GÌ MỚI" Visibility="{Binding Notes, Converter={StaticResource NullToVisibility}}">
+                        <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" FontWeight="Normal" />
+                    </GroupBox>
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

@@ -12,6 +12,7 @@ using DisplayBoard.Core.Data;
 using DisplayBoard.Core.Entry;
 using DisplayBoard.Core.Interfaces;
 using DisplayBoard.Core.Models;
+using DisplayBoard.Core.Update;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -48,15 +49,16 @@ public sealed class BoardServer : IBoardServer
 
     /// <param name="entry">Nhập liệu qua trình duyệt (/nhap). Null = không có trang nhập liệu.</param>
     /// <param name="maintenance">Trang quản lý (/quan-ly), cần cả <paramref name="entry"/> để đăng nhập. Null = không có trang quản lý.</param>
+    /// <param name="updates">Tab "Cập nhật" trong /quan-ly. Null = không cho cập nhật qua trình duyệt.</param>
     public BoardServer(ISnapshotService snapshots, IConfigurationService configuration, TimeProvider time, ILogger<BoardServer> logger,
-        EntryService? entry = null, DataMaintenance? maintenance = null)
+        EntryService? entry = null, DataMaintenance? maintenance = null, UpdateService? updates = null)
     {
         _snapshots = snapshots;
         _time = time;
         _logger = logger;
         _config = configuration.Current;
         _entry = entry is null ? null : new EntryApi(entry, () => _config, time);
-        _admin = _entry is null || maintenance is null ? null : new AdminApi(_entry, maintenance, time, () => _config);
+        _admin = _entry is null || maintenance is null ? null : new AdminApi(_entry, maintenance, time, () => _config, updates);
         _snapshots.SnapshotChanged += (_, _) => _ = BroadcastAsync();
     }
 

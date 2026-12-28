@@ -10,6 +10,7 @@ using DisplayBoard.Core.Excel;
 using DisplayBoard.Core.Interfaces;
 using DisplayBoard.Core.Processing;
 using DisplayBoard.Core.Services;
+using DisplayBoard.Core.Update;
 using DisplayBoard.Server;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -89,6 +90,19 @@ public partial class App : Application
                 _tray.SetName(viewModel.AppTitle);
         };
 
+        // Cập nhật: tự kiểm tra định kỳ, có bản mới thì báo ở khay; bộ cài đã chạy thì tắt app để cài đè.
+        var updates = _services.GetRequiredService<UpdateService>();
+        updates.UpdateFound += (_, release) => Dispatcher.BeginInvoke(() =>
+            _tray?.ShowBalloon($"Có bản mới {release.Version.ToString(3)}. Mở app, vào tab Cập nhật để cài."));
+        updates.ExitRequested += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            Log.Information("Tắt app để cài bản cập nhật");
+            display.Stop();
+            _mainWindow.HideOnClose = null;
+            _mainWindow.Close();
+        });
+        updates.Start();
+
         _mainWindow.Show();
         viewModel.PreviewCommand.Execute(null);
     }
@@ -120,6 +134,10 @@ public partial class App : Application
         services.AddSingleton<IDisplayManager, DisplayManager>();
         // Nhập liệu (/nhap) và trang quản lý (/quan-ly) qua trình duyệt: ghi thẳng vào cơ sở dữ liệu.
         services.AddSingleton<EntryService>();
+        // Cập nhật phần mềm từ GitHub Releases (tab Cập nhật trong app và /quan-ly). Sao lưu dữ liệu trước khi cài.
+        services.AddSingleton(sp => new UpdateService(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<UpdateService>>(),
+            backup: () => sp.GetRequiredService<DataMaintenance>().BackupBeforeUpdate()));
+        services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<IBoardServer, BoardServer>();
         foreach (var view in ViewCatalog.CreateDefault())
             services.AddSingleton(view);

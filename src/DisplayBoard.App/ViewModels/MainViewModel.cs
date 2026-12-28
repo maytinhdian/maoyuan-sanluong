@@ -28,6 +28,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ILogger<MainViewModel> _logger;
     private readonly List<IDisplayViewDefinition> _views;
 
+    /// <summary>Tab Cập nhật phần mềm.</summary>
+    public UpdateViewModel Update { get; }
+
     public MainViewModel(
         IConfigurationService config,
         ISnapshotService snapshots,
@@ -39,8 +42,10 @@ public sealed partial class MainViewModel : ObservableObject
         DataMaintenance maintenance,
         IEnumerable<IDisplayViewDefinition> views,
         DisplayHostViewModel previewHost,
+        UpdateViewModel update,
         ILogger<MainViewModel> logger)
     {
+        Update = update;
         _config = config;
         _snapshots = snapshots;
         _watcher = watcher;

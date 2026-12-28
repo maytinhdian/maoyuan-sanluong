@@ -31,6 +31,7 @@
       <button data-tab="videos">Quản lý video</button>
       <button data-tab="files">Xuất / nhập Excel</button>
       <button data-tab="audit">Nhật ký</button>
+      <button data-tab="update">Cập nhật <span class="dot hidden" id="updateDot"></span></button>
     </nav>
     <button class="who" id="who" title="Đăng xuất"></button>
   </header>
@@ -164,6 +165,29 @@
     <div class="tab hidden" id="tab-audit">
       <p class="t2 small">300 lần ghi gần nhất: ai sửa, lúc nào, trước và sau.</p>
       <div class="scroll"><table class="grid" id="auditTable"></table></div>
+    </div>
+
+    <!-- Cập nhật phần mềm từ GitHub Releases -->
+    <div class="tab hidden" id="tab-update">
+      <section class="panel update">
+        <h3>Cập nhật phần mềm</h3>
+        <div class="kv">
+          <span class="t2">Bản đang chạy</span><b id="updCurrent">…</b>
+          <span class="t2">Bản mới nhất</span><b id="updLatest">…</b>
+          <span class="t2">Kiểm tra lúc</span><span id="updChecked">…</span>
+        </div>
+        <div class="msg hidden" id="updMsg"></div>
+        <div class="progress hidden" id="updProgress"><div id="updBar"></div><span id="updPct"></span></div>
+        <div class="bar">
+          <button class="btn" id="updCheck">Kiểm tra bản mới</button>
+          <button class="btn primary hidden" id="updInstall">Tải và cài bản mới</button>
+        </div>
+        <p class="t2 small">Khi cài: máy chủ tự tải bộ cài từ GitHub, kiểm tra mã SHA256, <b>sao lưu dữ liệu</b>, rồi cài đè và tự mở lại app (khoảng 1 phút). Trong lúc đó TV tạm mất kết nối rồi tự nối lại. Dữ liệu sản lượng, ảnh, video và cài đặt giữ nguyên. Nếu app cài cho mọi người (Program Files), trên máy chủ sẽ hiện hộp hỏi quyền của Windows: cần người bấm <b>Yes</b>.</p>
+      </section>
+      <section class="panel hidden" id="updNotesBox">
+        <h3 id="updNotesTitle">Có gì mới</h3>
+        <div class="notes" id="updNotes"></div>
+      </section>
     </div>
   </main>
 </section>

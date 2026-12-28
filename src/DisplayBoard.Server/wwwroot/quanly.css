@@ -184,3 +184,15 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); }
   .cards td.act .btn { flex: 1; padding: 11px; font-size: 15px; }
   .grid:not(.cards) input, .grid:not(.cards) select { min-height: 38px; }
 }
+
+/* Tab Cập nhật phần mềm */
+.tabs .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); vertical-align: top; }
+.tabs .dot.hidden { display: none; }
+.update { max-width: 760px; }
+.update .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 6px 0 12px; }
+.update .msg { margin-bottom: 10px; }
+.progress { position: relative; height: 22px; border-radius: 11px; background: rgba(255, 255, 255, .08); border: 1px solid var(--bd); overflow: hidden; margin-bottom: 10px; }
+.progress > div { height: 100%; width: 0; background: var(--met); transition: width .4s; }
+.progress > span { position: absolute; inset: 0; text-align: center; line-height: 20px; font-size: 13px; font-weight: 600; }
+#updNotesBox { max-width: 760px; }
+.notes { white-space: pre-wrap; line-height: 1.5; padding: 4px 0 6px; }
